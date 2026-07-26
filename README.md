@@ -70,6 +70,19 @@ With USB debugging enabled, install it with:
 For authenticated sites, log in inside Gecko Clipper once. Cookies and
 extension storage persist in the app's Gecko profile.
 
+For repeatable launch and share regression checks, pass an explicit target and
+the matching ABI APK:
+
+```bash
+./scripts/smoke-adb.sh \
+  --serial emulator-5554 \
+  --apk gecko-clipper-mvp-0.1.0-x86_64-debug.apk
+```
+
+The smoke suite installs the APK and checks plain launch, a cold URL share, and
+a second share delivered to the existing activity. It saves bounded logs under
+`diagnostics/`.
+
 ## Current constraints
 
 - No polished prompt, permission, download, or file-picker delegates.
@@ -77,8 +90,9 @@ extension storage persist in the app's Gecko profile.
 - The first run is slower because Gecko and the extension initialize.
 - The extension is rebranded at build time; Obsidian-owned icon assets are
   removed.
-- The APK is compile-, lint-, signature-, and package-verified, but the full
-  clip-to-Obsidian interaction still needs a physical-device smoke test.
+- Plain launch and consecutive URL-share popup flows are verified on an API
+  36.1 x86_64 emulator. The final save handoff to an installed Obsidian app
+  still needs a physical-device smoke test.
 - Play Store production hardening, automated UI tests, accessibility review,
   and release signing are out of scope for this spike.
 

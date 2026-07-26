@@ -16,18 +16,53 @@ result to Obsidian?
 
 ## Verdict
 
-The Android app and bundled extension compile successfully. The generated
-ARM64 APK:
+The Android app and bundled extension compile successfully. Both ABI APKs:
 
-- passes Android lint with zero errors;
-- passes all five share URL parser tests;
-- is zip-aligned and verifies with the Android debug signature;
-- contains the rebranded extension manifest and upstream MIT license; and
+- pass Android lint with zero errors;
+- pass all five share URL parser tests;
+- are zip-aligned and verify with the Android debug signature;
+- contain the rebranded extension, English locale, and upstream MIT license;
 - declares the expected `ACTION_SEND text/plain`, HTTP(S), and `obsidian:`
   integration metadata.
 
-No Android device is connected to this build host, so the final interactive
-clip/save handoff remains pending on-device verification.
+An API 36.1 x86_64 emulator now verifies:
+
+- launcher cold start remains alive beyond the original crash interval;
+- a cold `ACTION_SEND` for `https://example.com/` loads the page and opens the
+  real clipper popup;
+- a second `ACTION_SEND` for `https://example.org/` reaches the same
+  `singleTask` activity and opens an updated popup; and
+- the three-scenario `scripts/smoke-adb.sh` regression suite passes with empty
+  crash buffers.
+
+The emulator does not have the user's Obsidian app and vault, so the final
+`obsidian:` save handoff remains pending on a physical device.
+
+## Startup crash root cause
+
+Android creates the custom `Application` in every package process, including
+GeckoView's crash-helper, GPU, and content service processes.
+`ClipperApplication.onCreate()` originally created and warmed a full
+`GeckoRuntime` unconditionally. Each Gecko child therefore started another
+runtime and preloaded another content process, recursively growing the process
+tree until the foreground app was killed with signal 9. This produced the
+reported delayed disappearance without a Java exception or Android crash
+buffer entry.
+
+`ClipperApplication` now initializes the shared runtime only in the main app
+process. Gecko-owned child processes log that runtime initialization was
+skipped.
+
+## Android asset packaging note
+
+Android's default asset ignore pattern contains `<dir>_*`, which silently
+removed the WebExtension's required `_locales` directory. Once startup was
+stable, Gecko exposed this as an `NS_ERROR_FILE_NOT_FOUND` for
+`_locales/en/messages.json` and rejected the extension as invalid.
+
+The app overrides only that default rule while retaining the other standard
+asset exclusions. `scripts/build-debug.sh` now fails unless the English locale
+is present in both assembled APKs.
 
 ## Upstream build note
 

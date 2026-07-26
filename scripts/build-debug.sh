@@ -32,6 +32,16 @@ fi
 arm64_apk="${project_dir}/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk"
 x86_64_apk="${project_dir}/app/build/outputs/apk/debug/app-x86_64-debug.apk"
 
+for apk in "${arm64_apk}" "${x86_64_apk}"; do
+    if ! unzip -t \
+        "${apk}" \
+        'assets/extensions/gecko-clipper/_locales/en/messages.json' \
+        >/dev/null; then
+        echo "Bundled WebExtension locale is missing from ${apk}" >&2
+        exit 1
+    fi
+done
+
 install -m 0644 \
     "${arm64_apk}" \
     "${project_dir}/gecko-clipper-mvp-0.1.0-arm64-debug.apk"

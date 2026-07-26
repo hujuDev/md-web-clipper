@@ -32,6 +32,12 @@ android {
         }
     }
 
+    androidResources {
+        // AGP's default "<dir>_*" rule drops WebExtension locale directories.
+        ignoreAssetsPattern =
+            "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
+    }
+
     splits {
         abi {
             isEnable = true
