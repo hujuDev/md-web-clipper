@@ -29,8 +29,16 @@ fi
     testDebugUnitTest \
     assembleDebug
 
-install -m 0644 \
-    "${project_dir}/app/build/outputs/apk/debug/app-debug.apk" \
-    "${project_dir}/gecko-clipper-mvp-0.1.0-arm64-debug.apk"
+arm64_apk="${project_dir}/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk"
+x86_64_apk="${project_dir}/app/build/outputs/apk/debug/app-x86_64-debug.apk"
 
-echo "APK ready at ${project_dir}/gecko-clipper-mvp-0.1.0-arm64-debug.apk"
+install -m 0644 \
+    "${arm64_apk}" \
+    "${project_dir}/gecko-clipper-mvp-0.1.0-arm64-debug.apk"
+install -m 0644 \
+    "${x86_64_apk}" \
+    "${project_dir}/gecko-clipper-mvp-0.1.0-x86_64-debug.apk"
+
+printf 'APKs ready:\n  %s\n  %s\n' \
+    "${project_dir}/gecko-clipper-mvp-0.1.0-arm64-debug.apk" \
+    "${project_dir}/gecko-clipper-mvp-0.1.0-x86_64-debug.apk"

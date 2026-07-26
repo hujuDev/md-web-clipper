@@ -41,14 +41,15 @@ Build the APK:
 ./scripts/build-debug.sh
 ```
 
-The build runs Android lint and unit tests, then produces a friendly APK at:
+The build runs Android lint and unit tests, then produces separate APKs for a
+physical ARM64 phone and an x86_64 emulator:
 
 ```text
 gecko-clipper-mvp-0.1.0-arm64-debug.apk
+gecko-clipper-mvp-0.1.0-x86_64-debug.apk
 ```
 
-This MVP APK targets the `arm64-v8a` architecture used by modern Android
-phones. It is debug-signed and intended for sideloading only.
+These APKs are debug-signed and intended for local testing only.
 
 With USB debugging enabled, install it with:
 
