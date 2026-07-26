@@ -2,13 +2,18 @@
 set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-adb="${project_dir}/.android-sdk/platform-tools/adb"
 diagnostics_dir="${project_dir}/diagnostics"
 crash_log="${diagnostics_dir}/gecko-clipper-crash-log.txt"
 device_info="${diagnostics_dir}/device-info.txt"
 
-if [[ ! -x "${adb}" ]]; then
-    echo "ADB is missing. Run ./scripts/bootstrap-android.sh first." >&2
+if [[ -x "${project_dir}/.android-sdk/platform-tools/adb" ]]; then
+    adb="${project_dir}/.android-sdk/platform-tools/adb"
+elif [[ -n "${ANDROID_HOME:-}" && -x "${ANDROID_HOME}/platform-tools/adb" ]]; then
+    adb="${ANDROID_HOME}/platform-tools/adb"
+elif command -v adb >/dev/null 2>&1; then
+    adb="$(command -v adb)"
+else
+    echo "ADB is missing. Add platform-tools to PATH or set ANDROID_HOME." >&2
     exit 1
 fi
 

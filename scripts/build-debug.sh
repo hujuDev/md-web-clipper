@@ -2,11 +2,24 @@
 set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-export ANDROID_HOME="${project_dir}/.android-sdk"
-export JAVA_HOME="${project_dir}/.tooling/jdk-21.0.12+8"
+local_android_home="${project_dir}/.android-sdk"
+local_java_home="${project_dir}/.tooling/jdk-21.0.12+8"
 
-if [[ ! -x "${project_dir}/gradlew" || ! -x "${JAVA_HOME}/bin/javac" ]]; then
-    echo "Run ./scripts/bootstrap-android.sh first." >&2
+if [[ -d "${local_android_home}" ]]; then
+    export ANDROID_HOME="${local_android_home}"
+fi
+if [[ -x "${local_java_home}/bin/javac" ]]; then
+    export JAVA_HOME="${local_java_home}"
+fi
+
+if [[ ! -x "${project_dir}/gradlew" ]]; then
+    echo "The Gradle wrapper is missing." >&2
+    exit 1
+fi
+if [[ -n "${JAVA_HOME:-}" && -x "${JAVA_HOME}/bin/javac" ]]; then
+    :
+elif ! command -v javac >/dev/null 2>&1; then
+    echo "A JDK compiler is missing. Set JAVA_HOME or run bootstrap-android.sh." >&2
     exit 1
 fi
 
