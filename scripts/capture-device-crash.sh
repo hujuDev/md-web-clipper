@@ -3,7 +3,7 @@ set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 diagnostics_dir="${project_dir}/diagnostics"
-crash_log="${diagnostics_dir}/gecko-clipper-crash-log.txt"
+crash_log="${diagnostics_dir}/markdown-clipper-crash-log.txt"
 device_info="${diagnostics_dir}/device-info.txt"
 
 if [[ -x "${project_dir}/.android-sdk/platform-tools/adb" ]]; then
@@ -45,7 +45,7 @@ mkdir -p "${diagnostics_dir}"
 
 "${adb}" logcat -b crash -c
 
-printf '\n>>> Open Gecko Clipper exactly as before and wait for it to crash.\n'
+printf '\n>>> Open Markdown Clipper exactly as before and wait for it to crash.\n'
 read -r -p "    Press Enter after the crash: " _
 
 "${adb}" logcat -b crash -d -v threadtime >"${crash_log}"

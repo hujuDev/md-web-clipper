@@ -44,11 +44,11 @@ done
 
 install -m 0644 \
     "${arm64_apk}" \
-    "${project_dir}/gecko-clipper-mvp-0.1.0-arm64-debug.apk"
+    "${project_dir}/markdown-clipper-0.1.0-arm64-debug.apk"
 install -m 0644 \
     "${x86_64_apk}" \
-    "${project_dir}/gecko-clipper-mvp-0.1.0-x86_64-debug.apk"
+    "${project_dir}/markdown-clipper-0.1.0-x86_64-debug.apk"
 
 printf 'APKs ready:\n  %s\n  %s\n' \
-    "${project_dir}/gecko-clipper-mvp-0.1.0-arm64-debug.apk" \
-    "${project_dir}/gecko-clipper-mvp-0.1.0-x86_64-debug.apk"
+    "${project_dir}/markdown-clipper-0.1.0-arm64-debug.apk" \
+    "${project_dir}/markdown-clipper-0.1.0-x86_64-debug.apk"

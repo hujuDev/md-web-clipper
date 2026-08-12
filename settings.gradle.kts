@@ -15,6 +15,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "GeckoClipperMvp"
+rootProject.name = "MarkdownClipper"
 include(":app")
-

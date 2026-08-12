@@ -30,7 +30,7 @@ fs.cpSync(sourceDir, targetDir, { recursive: true });
 
 const manifestPath = path.join(targetDir, "manifest.json");
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-manifest.name = "Gecko Clipper MVP";
+manifest.name = "Markdown Clipper";
 manifest.description =
   "Unofficial Android web clipping prototype for saving pages to Obsidian.";
 manifest.homepage_url = "https://github.com/obsidianmd/obsidian-clipper";
@@ -55,7 +55,7 @@ const visit = (directory) => {
     }
     const original = fs.readFileSync(filePath, "utf8");
     const rebranded = original
-      .replaceAll("Obsidian Web Clipper", "Gecko Clipper MVP")
+      .replaceAll("Obsidian Web Clipper", "Markdown Clipper")
       .replaceAll(
         "The official extension for Obsidian.",
         "An unofficial Android clipping prototype.",

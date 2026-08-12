@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Gecko Clipper MVP</string>
-    <string name="clipper_title">Gecko Clipper</string>
-    <string name="share_target_label">Clip with Gecko</string>
+    <string name="app_name">Markdown Clipper</string>
+    <string name="clipper_title">Markdown Clipper</string>
+    <string name="share_target_label">Clip with Markdown Clipper</string>
     <string name="status_starting">Starting Gecko…</string>
 </resources>

@@ -147,7 +147,7 @@ verify_scenario() {
         exit 1
     fi
     if [[ -n "${required_status}" ]] &&
-        ! grep -Fq "GeckoClipperMvp: ${required_status}" "${full_log}"; then
+        ! grep -Fq "MarkdownClipper: ${required_status}" "${full_log}"; then
         echo "${name}: missing status '${required_status}' in ${full_log}" >&2
         exit 1
     fi

@@ -39,7 +39,7 @@ public final class MainActivity extends ComponentActivity implements
         WebExtension.TabDelegate,
         WebExtension.SessionTabDelegate {
 
-    private static final String TAG = "GeckoClipperMvp";
+    private static final String TAG = "MarkdownClipper";
     private static final String EXTENSION_ID = "gecko-clipper-mvp@huju.local";
     private static final String EXTENSION_LOCATION =
             "resource://android/assets/extensions/gecko-clipper/";
@@ -441,9 +441,9 @@ public final class MainActivity extends ComponentActivity implements
                 + "<style>body{font:18px system-ui;padding:36px;line-height:1.5;"
                 + "color:#28223d;background:#faf9ff}h1{font-size:28px}"
                 + "code{background:#eeeafd;padding:2px 5px;border-radius:4px}</style>"
-                + "<h1>Gecko Clipper MVP</h1>"
+                + "<h1>Markdown Clipper</h1>"
                 + "<p>Share a link from any Android app and choose "
-                + "<strong>Clip with Gecko</strong>.</p>"
+                + "<strong>Clip with Markdown Clipper</strong>.</p>"
                 + "<p>The page will load in a persistent Gecko profile and the "
                 + "bundled clipper will open automatically.</p>"
                 + "<p>You can also paste a URL above and tap <code>Go</code>.</p>";

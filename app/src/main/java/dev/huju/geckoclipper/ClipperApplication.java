@@ -12,7 +12,7 @@ import org.mozilla.geckoview.GeckoRuntimeSettings;
 import java.util.List;
 
 public final class ClipperApplication extends Application {
-    private static final String TAG = "GeckoClipperMvp";
+    private static final String TAG = "MarkdownClipper";
 
     private GeckoRuntime runtime;
 

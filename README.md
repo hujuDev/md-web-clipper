@@ -1,4 +1,4 @@
-# Gecko Clipper MVP
+# Markdown Clipper
 
 An Android integration spike that makes a rebranded build of the open-source
 Obsidian Web Clipper available as an Android share target.
@@ -45,8 +45,8 @@ The build runs Android lint and unit tests, then produces separate APKs for a
 physical ARM64 phone and an x86_64 emulator:
 
 ```text
-gecko-clipper-mvp-0.1.0-arm64-debug.apk
-gecko-clipper-mvp-0.1.0-x86_64-debug.apk
+markdown-clipper-0.1.0-arm64-debug.apk
+markdown-clipper-0.1.0-x86_64-debug.apk
 ```
 
 These APKs are debug-signed and intended for local testing only.
@@ -55,7 +55,7 @@ With USB debugging enabled, install it with:
 
 ```bash
 ./.android-sdk/platform-tools/adb install -r \
-  gecko-clipper-mvp-0.1.0-arm64-debug.apk
+  markdown-clipper-0.1.0-arm64-debug.apk
 ```
 
 ## Test on a device
@@ -63,11 +63,11 @@ With USB debugging enabled, install it with:
 1. Install the APK.
 2. Ensure Obsidian is installed and has a vault open.
 3. Share a public article URL from another Android app.
-4. Choose **Clip with Gecko**.
+4. Choose **Clip with Markdown Clipper**.
 5. Wait for the page and clipper popup to load.
 6. Tap the clipper's save button.
 
-For authenticated sites, log in inside Gecko Clipper once. Cookies and
+For authenticated sites, log in inside Markdown Clipper once. Cookies and
 extension storage persist in the app's Gecko profile.
 
 For repeatable launch and share regression checks, pass an explicit target and
@@ -76,7 +76,7 @@ the matching ABI APK:
 ```bash
 ./scripts/smoke-adb.sh \
   --serial emulator-5554 \
-  --apk gecko-clipper-mvp-0.1.0-x86_64-debug.apk
+  --apk markdown-clipper-0.1.0-x86_64-debug.apk
 ```
 
 The smoke suite installs the APK and checks plain launch, a cold URL share, and
@@ -95,6 +95,15 @@ a second share delivered to the existing activity. It saves bounded logs under
   still needs a physical-device smoke test.
 - Play Store production hardening, automated UI tests, accessibility review,
   and release signing are out of scope for this spike.
+
+## Compatibility identifiers
+
+The canonical product name is **Markdown Clipper**. The Android application ID
+and Java package (`dev.huju.geckoclipper`), built-in WebExtension ID
+(`gecko-clipper-mvp@huju.local`), asset directory, and Git checkout path retain
+their original internal names. Keeping them stable preserves installed-app
+upgrades, Gecko profile/extension state, and the existing server/laptop Git
+relationship; they should change only as part of a deliberate migration.
 
 ## Upstream
 

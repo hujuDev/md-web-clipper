@@ -1,7 +1,12 @@
-# Gecko Clipper domain context
+# Markdown Clipper domain context
 
-Gecko Clipper is an Android share target that hosts a rebranded Firefox
+Markdown Clipper is an Android share target that hosts a rebranded Firefox
 WebExtension in GeckoView.
+
+The Android package, Java namespace, WebExtension ID, asset directory, and
+repository path retain their original `geckoclipper`/`gecko-clipper` values for
+upgrade, profile-state, and checkout compatibility. They are implementation
+identifiers, not the product name.
 
 ## Terms
 
