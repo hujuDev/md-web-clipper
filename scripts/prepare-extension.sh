@@ -17,6 +17,7 @@ npm install \
     --no-audit \
     --no-fund \
     terser-webpack-plugin@5.4.0
+node --test "${project_dir}/extension/reliable-defuddle.test.mjs"
 ./node_modules/.bin/webpack \
     --config "${project_dir}/scripts/webpack.firefox.mvp.cjs" \
     --env BROWSER=firefox \

@@ -4,4 +4,25 @@
     <string name="clipper_title">Markdown Clipper</string>
     <string name="share_target_label">Clip with Markdown Clipper</string>
     <string name="status_starting">Starting Gecko…</string>
+    <string name="app_tagline">Share · preview · save</string>
+    <string name="action_back">Back</string>
+    <string name="action_go">Go</string>
+    <string name="action_reload">Reload</string>
+    <string name="action_clip">Clip page</string>
+    <string name="action_close">Close</string>
+    <string name="action_retry">Try again</string>
+    <string name="address_hint">Paste or share a web URL</string>
+    <string name="state_loading_title">Loading page</string>
+    <string name="state_loading_message">Preparing a clean clipping view…</string>
+    <string name="state_restoring_title">Restoring page</string>
+    <string name="state_restoring_message">Gecko released this page while another app was open. Reconnecting now…</string>
+    <string name="state_failed_title">Couldn’t load this page</string>
+    <string name="state_failed_message">Check the connection, then try the page again.</string>
+    <string name="status_loading">Loading page…</string>
+    <string name="status_ready">Page ready</string>
+    <string name="status_clipper_ready">Clipper ready</string>
+    <string name="status_clipper_open">Clipper open</string>
+    <string name="status_sent">Sent to Obsidian · page kept ready</string>
+    <string name="status_restoring">Restoring released Gecko session…</string>
+    <string name="status_failed">Page failed to load</string>
 </resources>

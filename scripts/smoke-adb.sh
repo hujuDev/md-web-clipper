@@ -12,8 +12,8 @@ usage() {
 Usage: ./scripts/smoke-adb.sh --serial SERIAL --apk APK [--adb ADB] [--wait-seconds N]
 
 Installs the debug APK, then verifies plain launch, a cold URL share, and a
-second URL share delivered to the existing activity. Logs are saved under
-diagnostics/.
+second URL share delivered to the same activity after it was backgrounded.
+Logs are saved under diagnostics/.
 EOF
 }
 
@@ -177,13 +177,15 @@ start_activity "cold-share" -W \
 verify_scenario "cold-share" "Clipper open"
 share_pid="${scenario_pid}"
 
+"${adb}" -s "${serial}" shell input keyevent KEYCODE_HOME
+sleep 2
 "${adb}" -s "${serial}" logcat -c
-start_activity "hot-share" \
+start_activity "background-hot-share" \
     -a android.intent.action.SEND \
     -t text/plain \
     --es android.intent.extra.TEXT "https://example.org/" \
     -n "${package}/.MainActivity"
-verify_scenario "hot-share" "Clipper open" "${share_pid}"
+verify_scenario "background-hot-share" "Clipper open" "${share_pid}"
 
 printf 'ADB smoke suite passed on %s. Diagnostics: %s\n' \
     "${serial}" \

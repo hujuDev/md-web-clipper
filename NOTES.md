@@ -19,13 +19,16 @@ result to Obsidian?
 The Android app and bundled extension compile successfully. Both ABI APKs:
 
 - pass Android lint with zero errors;
-- pass all five share URL parser tests;
+- pass all Android unit tests, including navigation generation, killed-session
+  recovery, paint reset, background pause, and delayed popup cancellation;
+- package a Defuddle reliability wrapper whose sync and async extraction tests
+  cover stale titles without overriding legitimate cross-site canonicals;
 - are zip-aligned and verify with the Android debug signature;
 - contain the rebranded extension, English locale, and upstream MIT license;
-- declares the expected `ACTION_SEND text/plain`, HTTP(S), and `obsidian:`
+- declare the expected `ACTION_SEND text/plain`, HTTP(S), and `obsidian:`
   integration metadata.
 
-An API 36.1 x86_64 emulator now verifies:
+An earlier build was verified on an API 36.1 x86_64 emulator for:
 
 - launcher cold start remains alive beyond the original crash interval;
 - a cold `ACTION_SEND` for `https://example.com/` loads the page and opens the
@@ -35,8 +38,27 @@ An API 36.1 x86_64 emulator now verifies:
 - the three-scenario `scripts/smoke-adb.sh` regression suite passes with empty
   crash buffers.
 
-The emulator does not have the user's Obsidian app and vault, so the final
-`obsidian:` save handoff remains pending on a physical device.
+The current lifecycle/title fixes pass deterministic local regressions, lint,
+and both ABI builds. No Android target is attached to this build host, and the
+emulator baseline does not have the user's Obsidian app and vault, so the exact
+Add-to-Obsidian → return → second-title flow remains pending on a physical
+device.
+
+## Black return and stale-title diagnosis
+
+GeckoView closes a `GeckoSession` before delivering content-process
+`onKill`/`onCrash`. The previous empty content delegate therefore left the
+closed session attached: its surface was black, and loading another URL into it
+could not recover. The app now covers that state, recreates the page session,
+and reloads its last URL. Page and popup rendering are also deactivated while
+backgrounded, and the popup is synchronously detached before the Obsidian
+handoff.
+
+The old clip title could cross into a new clip through same-tab WebExtension
+state, an uncancelled delayed popup open, or dynamic head metadata that still
+described the prior URL while the body had changed. Top-level clips now use
+fresh sessions, asynchronous callbacks are tied to a navigation generation,
+and the bundled extractor applies a conservative same-site metadata guard.
 
 ## Startup crash root cause
 

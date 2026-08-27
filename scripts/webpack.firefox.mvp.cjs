@@ -12,6 +12,20 @@ module.exports = (env, argv) => {
   const configs = upstreamConfig(env, argv);
 
   for (const config of Array.isArray(configs) ? configs : [configs]) {
+    config.resolve = config.resolve ?? {};
+    config.resolve.alias = {
+      ...(config.resolve.alias ?? {}),
+      // The mobile wrapper can keep one Gecko tab alive across an external
+      // app handoff. Guard Defuddle against dynamic pages whose head metadata
+      // still describes the previous URL while their body has already moved.
+      "defuddle$": path.join(
+        __dirname,
+        "..",
+        "extension",
+        "reliable-defuddle.mjs",
+      ),
+    };
+
     for (const rule of config.module?.rules ?? []) {
       for (const loader of Array.isArray(rule.use) ? rule.use : [rule.use]) {
         if (

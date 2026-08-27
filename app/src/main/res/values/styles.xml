@@ -2,11 +2,11 @@
 <resources>
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:colorAccent">#5B4BDB</item>
-        <item name="android:navigationBarColor">#F5F3FF</item>
-        <item name="android:statusBarColor">#F5F3FF</item>
+        <item name="android:colorAccent">@color/clipper_primary</item>
+        <item name="android:navigationBarColor">@color/clipper_background</item>
+        <item name="android:statusBarColor">@color/clipper_background</item>
+        <item name="android:windowBackground">@color/clipper_background</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
 </resources>
-
