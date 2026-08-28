@@ -17,5 +17,18 @@ identifiers, not the product name.
   Android assets.
 - **auto-clip** — opening the bundled clipper after a shared page and its
   extension action are both ready.
+- **Website surface** — the primary page preview selected by the Website half
+  of the persistent native screen switch.
+- **Clip surface** — the retained secondary popup session selected by the Clip
+  half of the persistent native screen switch.
+- **repaint recovery** — replacement of the page session when a previously
+  painted Gecko surface is lost and does not repaint after returning to the
+  foreground.
 - **save handoff** — interception of an `obsidian:` URI and delegation to the
   installed Android app registered for that scheme.
+- **history entry** — an app-private record created when a web URL is shared
+  with or opened in Markdown Clipper, then advanced as its save handoff is
+  launched and confirmed.
+- **note target** — the sanitized Obsidian vault and note path retained from a
+  save handoff or its success callback; clip content is never stored in native
+  history.

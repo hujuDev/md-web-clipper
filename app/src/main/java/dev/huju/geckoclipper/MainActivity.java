@@ -1,5 +1,6 @@
 package dev.huju.geckoclipper;
 
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Typeface;
@@ -14,6 +15,7 @@ import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -21,6 +23,7 @@ import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import org.mozilla.geckoview.AllowOrDeny;
 import org.mozilla.geckoview.GeckoResult;
@@ -29,9 +32,13 @@ import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.WebExtension;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 public final class MainActivity extends ComponentActivity implements
         WebExtension.ActionDelegate,
@@ -42,21 +49,35 @@ public final class MainActivity extends ComponentActivity implements
     private static final String EXTENSION_ID = "gecko-clipper-mvp@huju.local";
     private static final String EXTENSION_LOCATION =
             "resource://android/assets/extensions/gecko-clipper/";
+    private static final String OBSIDIAN_PACKAGE = "md.obsidian";
     private static final String STATE_CURRENT_URL = "current_url";
+    private static final String STATE_CURRENT_TITLE = "current_title";
+    private static final String STATE_HISTORY_ENTRY_ID = "history_entry_id";
     private static final long AUTO_CLIP_SETTLE_MILLIS = 700;
+    private static final long REPAINT_RECOVERY_MILLIS = 2_500;
+
+    private enum Surface {
+        WEBSITE,
+        CLIP
+    }
 
     private GeckoRuntime runtime;
     private GeckoSession pageSession;
     private GeckoSession popupSession;
     private final List<GeckoSession> detachedSessions = new ArrayList<>();
 
-    private GeckoView pageView;
+    private PullRefreshGeckoView pageView;
     private GeckoView popupView;
+    private SwipeRefreshLayout pageRefresh;
     private View popupContainer;
     private EditText addressInput;
+    private LinearLayout websiteToolbar;
     private ProgressBar progress;
     private TextView status;
+    private Button websiteButton;
     private Button clipButton;
+    private ImageButton historyButton;
+    private HistoryPanel historyPanel;
     private LinearLayout stateCard;
     private TextView stateTitle;
     private TextView stateMessage;
@@ -68,9 +89,21 @@ public final class MainActivity extends ComponentActivity implements
     private WebExtension.Action pageAction;
 
     private ClipNavigationCoordinator navigation;
+    private ClipHistoryRepository historyRepository;
+    private String currentHistoryEntryId;
+    private String currentPageTitle;
+    private ClipContext pendingPopupContext;
+    private ClipContext activePopupContext;
+    private final Map<GeckoSession, ClipContext> sessionClipContexts =
+            Collections.synchronizedMap(new WeakHashMap<>());
     private boolean canGoBack;
     private boolean activityStarted;
     private boolean handoffPending;
+    private String pendingHandoffHistoryEntryId;
+    private String lastHandoffKey;
+    private Surface selectedSurface = Surface.WEBSITE;
+    private long documentRevision;
+    private long refreshGeneration = -1;
     private boolean destroying;
 
     @Override
@@ -86,6 +119,13 @@ public final class MainActivity extends ComponentActivity implements
                 }
         );
         runtime = ((ClipperApplication) getApplication()).getRuntime();
+        historyRepository = ClipHistoryRepositories.create(this);
+        if (savedInstanceState != null) {
+            currentHistoryEntryId = savedInstanceState.getString(
+                    STATE_HISTORY_ENTRY_ID
+            );
+            currentPageTitle = savedInstanceState.getString(STATE_CURRENT_TITLE);
+        }
 
         buildUi();
         navigation = new ClipNavigationCoordinator(
@@ -100,7 +140,8 @@ public final class MainActivity extends ComponentActivity implements
                         pageView.removeCallbacks(runnable);
                     }
                 },
-                AUTO_CLIP_SETTLE_MILLIS
+                AUTO_CLIP_SETTLE_MILLIS,
+                REPAINT_RECOVERY_MILLIS
         );
 
         installBundledExtension();
@@ -109,9 +150,9 @@ public final class MainActivity extends ComponentActivity implements
                 : null;
         if (restoredUrl != null && !restoredUrl.isBlank()) {
             if (isWebUrl(restoredUrl)) {
-                addressInput.setText(restoredUrl);
+                setAddressText(restoredUrl);
             }
-            loadUrl(restoredUrl, false);
+            loadUrl(restoredUrl, false, null);
         } else {
             handleIntent(getIntent());
         }
@@ -124,6 +165,12 @@ public final class MainActivity extends ComponentActivity implements
                 && !navigation.currentUrl().isBlank()) {
             outState.putString(STATE_CURRENT_URL, navigation.currentUrl());
         }
+        if (currentHistoryEntryId != null) {
+            outState.putString(STATE_HISTORY_ENTRY_ID, currentHistoryEntryId);
+        }
+        if (currentPageTitle != null && !currentPageTitle.isBlank()) {
+            outState.putString(STATE_CURRENT_TITLE, currentPageTitle);
+        }
         super.onSaveInstanceState(outState);
     }
 
@@ -133,7 +180,8 @@ public final class MainActivity extends ComponentActivity implements
         activityStarted = true;
         navigation.onHostStarted();
         ensurePageSessionReady();
-        setPopupSessionActive(true);
+        restorePendingRepaint();
+        setPopupSessionActive(isClipSurfaceVisible());
         maybeAutoOpenClipper();
     }
 
@@ -141,11 +189,24 @@ public final class MainActivity extends ComponentActivity implements
     protected void onResume() {
         super.onResume();
         ensurePageSessionReady();
-        setPopupSessionActive(true);
+        restorePendingRepaint();
+        setPopupSessionActive(isClipSurfaceVisible());
         if (handoffPending) {
-            hidePopup();
             handoffPending = false;
-            setStatus(getString(R.string.status_sent), R.color.clipper_success);
+            if (pendingHandoffHistoryEntryId != null
+                    && pendingHandoffHistoryEntryId.equals(currentHistoryEntryId)) {
+                discardPopup();
+                ClipHistoryEntry entry = findHistoryEntry(
+                        pendingHandoffHistoryEntryId
+                );
+                setStatus(
+                        getString(entry != null && entry.isSaved()
+                                ? R.string.status_saved
+                                : R.string.status_sent),
+                        R.color.clipper_success
+                );
+            }
+            pendingHandoffHistoryEntryId = null;
         }
         maybeAutoOpenClipper();
     }
@@ -163,7 +224,8 @@ public final class MainActivity extends ComponentActivity implements
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        hidePopup();
+        hideHistory();
+        discardPopup();
         handleIntent(intent);
     }
 
@@ -197,10 +259,16 @@ public final class MainActivity extends ComponentActivity implements
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)
         );
 
-        clipButton = primaryButton(getString(R.string.action_clip));
-        clipButton.setEnabled(false);
-        clipButton.setOnClickListener(view -> openClipper());
-        header.addView(clipButton, new LinearLayout.LayoutParams(dp(92), dp(46)));
+        historyButton = new ImageButton(this);
+        historyButton.setImageResource(R.drawable.ic_history);
+        historyButton.setBackgroundResource(R.drawable.bg_button_secondary);
+        historyButton.setContentDescription(getString(R.string.action_history));
+        historyButton.setTooltipText(getString(R.string.action_history));
+        historyButton.setPadding(dp(11), dp(11), dp(11), dp(11));
+        historyButton.setOnClickListener(view -> showHistory());
+        LinearLayout.LayoutParams historyParams =
+                new LinearLayout.LayoutParams(dp(48), dp(48));
+        header.addView(historyButton, historyParams);
         root.addView(
                 header,
                 new LinearLayout.LayoutParams(
@@ -209,16 +277,46 @@ public final class MainActivity extends ComponentActivity implements
                 )
         );
 
-        LinearLayout toolbar = new LinearLayout(this);
-        toolbar.setOrientation(LinearLayout.HORIZONTAL);
-        toolbar.setGravity(Gravity.CENTER_VERTICAL);
-        toolbar.setPadding(dp(10), dp(4), dp(10), dp(10));
+        LinearLayout modeSwitch = new LinearLayout(this);
+        modeSwitch.setOrientation(LinearLayout.HORIZONTAL);
+        modeSwitch.setPadding(dp(4), dp(4), dp(4), dp(4));
+        modeSwitch.setBackgroundResource(R.drawable.bg_mode_switch);
+
+        websiteButton = secondaryButton(getString(R.string.action_website));
+        websiteButton.setOnClickListener(view -> selectWebsiteSurface());
+        modeSwitch.addView(
+                websiteButton,
+                new LinearLayout.LayoutParams(0, dp(48), 1)
+        );
+
+        clipButton = secondaryButton(getString(R.string.action_clip));
+        clipButton.setEnabled(false);
+        clipButton.setOnClickListener(view -> openClipper());
+        LinearLayout.LayoutParams clipModeParams =
+                new LinearLayout.LayoutParams(0, dp(48), 1);
+        clipModeParams.setMarginStart(dp(4));
+        modeSwitch.addView(clipButton, clipModeParams);
+
+        LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        modeParams.setMargins(dp(12), 0, dp(12), dp(6));
+        root.addView(modeSwitch, modeParams);
+
+        websiteToolbar = new LinearLayout(this);
+        websiteToolbar.setOrientation(LinearLayout.HORIZONTAL);
+        websiteToolbar.setGravity(Gravity.CENTER_VERTICAL);
+        websiteToolbar.setPadding(dp(10), dp(2), dp(10), dp(10));
 
         Button backButton = secondaryButton("‹");
         backButton.setTextSize(24);
         backButton.setContentDescription(getString(R.string.action_back));
         backButton.setOnClickListener(view -> navigateBack());
-        toolbar.addView(backButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        websiteToolbar.addView(
+                backButton,
+                new LinearLayout.LayoutParams(dp(48), dp(48))
+        );
 
         addressInput = new EditText(this);
         addressInput.setSingleLine(true);
@@ -246,25 +344,19 @@ public final class MainActivity extends ComponentActivity implements
         LinearLayout.LayoutParams addressParams =
                 new LinearLayout.LayoutParams(0, dp(48), 1);
         addressParams.setMarginStart(dp(7));
-        toolbar.addView(addressInput, addressParams);
-
-        Button goButton = secondaryButton(getString(R.string.action_go));
-        goButton.setOnClickListener(view -> loadTypedUrl());
-        LinearLayout.LayoutParams goParams = new LinearLayout.LayoutParams(dp(54), dp(48));
-        goParams.setMarginStart(dp(7));
-        toolbar.addView(goButton, goParams);
+        websiteToolbar.addView(addressInput, addressParams);
 
         Button reloadButton = secondaryButton("↻");
         reloadButton.setTextSize(20);
         reloadButton.setContentDescription(getString(R.string.action_reload));
-        reloadButton.setOnClickListener(view -> reloadCurrentPage());
+        reloadButton.setOnClickListener(view -> refreshCurrentPage());
         LinearLayout.LayoutParams reloadParams =
                 new LinearLayout.LayoutParams(dp(48), dp(48));
         reloadParams.setMarginStart(dp(7));
-        toolbar.addView(reloadButton, reloadParams);
+        websiteToolbar.addView(reloadButton, reloadParams);
 
         root.addView(
-                toolbar,
+                websiteToolbar,
                 new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
@@ -288,9 +380,25 @@ public final class MainActivity extends ComponentActivity implements
 
         FrameLayout browserFrame = new FrameLayout(this);
         browserFrame.setBackgroundColor(getColor(R.color.clipper_background));
-        pageView = new GeckoView(this);
-        browserFrame.addView(
+        pageView = new PullRefreshGeckoView(this);
+        pageRefresh = new SwipeRefreshLayout(this);
+        pageRefresh.setColorSchemeResources(R.color.clipper_primary);
+        pageRefresh.setProgressBackgroundColorSchemeResource(
+                R.color.clipper_surface
+        );
+        pageRefresh.setOnRefreshListener(this::refreshCurrentPage);
+        pageRefresh.setOnChildScrollUpCallback(
+                (parent, child) -> pageView.shouldBlockSwipeRefresh()
+        );
+        pageRefresh.addView(
                 pageView,
+                new SwipeRefreshLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                )
+        );
+        browserFrame.addView(
+                pageRefresh,
                 new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
@@ -303,6 +411,36 @@ public final class MainActivity extends ComponentActivity implements
         popupContainer.setVisibility(View.GONE);
         browserFrame.addView(
                 popupContainer,
+                new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                )
+        );
+
+        historyPanel = new HistoryPanel(this, new HistoryPanel.Listener() {
+            @Override
+            public void onClose() {
+                hideHistory();
+            }
+
+            @Override
+            public void onClearRequested() {
+                confirmClearHistory();
+            }
+
+            @Override
+            public void onOpenPage(ClipHistoryEntry entry) {
+                openHistoryPage(entry);
+            }
+
+            @Override
+            public void onOpenNote(ClipHistoryEntry entry) {
+                openHistoryNote(entry);
+            }
+        });
+        historyPanel.setVisibility(View.GONE);
+        browserFrame.addView(
+                historyPanel,
                 new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
@@ -373,10 +511,10 @@ public final class MainActivity extends ComponentActivity implements
         stateCard.addView(stateMessage, messageParams);
 
         retryButton = primaryButton(getString(R.string.action_retry));
-        retryButton.setOnClickListener(view -> reloadCurrentPage());
+        retryButton.setOnClickListener(view -> refreshCurrentPage());
         LinearLayout.LayoutParams retryParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(46)
+                dp(48)
         );
         retryParams.topMargin = dp(16);
         stateCard.addView(retryButton, retryParams);
@@ -395,45 +533,17 @@ public final class MainActivity extends ComponentActivity implements
     }
 
     private View createPopupContainer() {
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
+        FrameLayout panel = new FrameLayout(this);
         panel.setBackgroundColor(getColor(R.color.clipper_surface));
         panel.setElevation(dp(16));
-
-        LinearLayout header = new LinearLayout(this);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(16), dp(6), dp(10), dp(6));
-        header.setBackgroundColor(getColor(R.color.clipper_surface_muted));
-
-        TextView title = new TextView(this);
-        title.setText(R.string.clipper_title);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextSize(17);
-        title.setTextColor(getColor(R.color.clipper_text));
-        header.addView(
-                title,
-                new LinearLayout.LayoutParams(0, dp(48), 1)
-        );
-
-        Button close = secondaryButton(getString(R.string.action_close));
-        close.setOnClickListener(view -> hidePopup());
-        header.addView(close, new LinearLayout.LayoutParams(dp(78), dp(46)));
-        panel.addView(
-                header,
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-        );
 
         popupView = new GeckoView(this);
         popupView.setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW);
         panel.addView(
                 popupView,
-                new LinearLayout.LayoutParams(
+                new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
-                        0,
-                        1
+                        ViewGroup.LayoutParams.MATCH_PARENT
                 )
         );
         return panel;
@@ -466,8 +576,15 @@ public final class MainActivity extends ComponentActivity implements
         return button;
     }
 
-    private GeckoSession createSession(boolean isPrimaryPage, long generation) {
+    private GeckoSession createSession(
+            boolean isPrimaryPage,
+            long generation,
+            ClipContext clipContext
+    ) {
         GeckoSession session = new GeckoSession();
+        if (clipContext != null) {
+            sessionClipContexts.put(session, clipContext);
+        }
         session.setContentDelegate(new GeckoSession.ContentDelegate() {
             @Override
             public void onCloseRequest(GeckoSession source) {
@@ -490,11 +607,29 @@ public final class MainActivity extends ComponentActivity implements
             public void onFirstContentfulPaint(GeckoSession source) {
                 if (isCurrentPageCallback(source, generation)) {
                     navigation.onFirstContentfulPaint(generation);
+                    finishPageRefresh(generation);
                     hideBrowserState();
                     setStatus(getString(R.string.status_ready), R.color.clipper_text_muted);
                     updateClipButton();
                     maybeAutoOpenClipper();
                 }
+            }
+
+            @Override
+            public void onTitleChange(GeckoSession source, String title) {
+                if (!isCurrentPageCallback(source, generation)) {
+                    return;
+                }
+                ClipContext context = contextForSession(source);
+                if (!isCurrentDocumentContext(context)) {
+                    return;
+                }
+                currentPageTitle = title != null ? title.trim() : null;
+                updateHistoryPage(
+                        context,
+                        navigation.currentUrl(),
+                        currentPageTitle
+                );
             }
 
             @Override
@@ -512,6 +647,9 @@ public final class MainActivity extends ComponentActivity implements
                                 true,
                                 false
                         );
+                        navigation.maybeScheduleRepaintRecovery(
+                                MainActivity.this::recoverPageSession
+                        );
                     }
                 } else if (popupView.getSession() == source) {
                     popupView.coverUntilFirstPaint(
@@ -524,10 +662,13 @@ public final class MainActivity extends ComponentActivity implements
             @Override
             public GeckoResult<AllowOrDeny> onLoadRequest(
                     GeckoSession source,
-                    LoadRequest request
+                LoadRequest request
             ) {
                 if (isObsidianUri(request.uri)) {
-                    openObsidian(request.uri);
+                    handleSaveHandoff(
+                            request.uri,
+                            handoffContextForSession(source)
+                    );
                     return GeckoResult.deny();
                 }
                 return GeckoResult.allow();
@@ -543,8 +684,29 @@ public final class MainActivity extends ComponentActivity implements
                 if (isCurrentPageCallback(source, generation)
                         && url != null
                         && isWebUrl(url)) {
-                    addressInput.setText(url);
+                    String previousUrl = navigation.currentUrl();
+                    if (!sameSourceUrl(previousUrl, url)) {
+                        pendingPopupContext = null;
+                        if (popupSession != null || selectedSurface == Surface.CLIP) {
+                            discardPopup();
+                        }
+                    }
+                    setAddressText(url);
                     navigation.updateCurrentUrl(generation, url);
+                    sessionClipContexts.put(
+                            source,
+                            new ClipContext(
+                                    currentHistoryEntryId,
+                                    generation,
+                                    url,
+                                    documentRevision
+                            )
+                    );
+                    updateHistoryPage(
+                            contextForSession(source),
+                            url,
+                            currentPageTitle
+                    );
                 }
             }
 
@@ -560,7 +722,9 @@ public final class MainActivity extends ComponentActivity implements
                     GeckoSession source,
                     String uri
             ) {
-                GeckoSession child = createDetachedSession();
+                GeckoSession child = createDetachedSession(
+                        contextForSession(source)
+                );
                 showSessionInPopup(child);
                 return GeckoResult.fromValue(child);
             }
@@ -569,7 +733,26 @@ public final class MainActivity extends ComponentActivity implements
             @Override
             public void onPageStart(GeckoSession source, String url) {
                 if (isCurrentPageCallback(source, generation)) {
+                    documentRevision++;
+                    currentPageTitle = null;
+                    if (popupSession != null
+                            || pendingPopupContext != null
+                            || selectedSurface == Surface.CLIP) {
+                        discardPopup();
+                    }
                     navigation.onPageStarted(generation);
+                    if (isWebUrl(url)) {
+                        navigation.updateCurrentUrl(generation, url);
+                    }
+                    sessionClipContexts.put(
+                            source,
+                            new ClipContext(
+                                    currentHistoryEntryId,
+                                    generation,
+                                    isWebUrl(url) ? url : navigation.currentUrl(),
+                                    documentRevision
+                            )
+                    );
                     pageAction = null;
                     progress.setProgress(5);
                     showBrowserState(
@@ -595,6 +778,7 @@ public final class MainActivity extends ComponentActivity implements
                 if (isCurrentPageCallback(source, generation)) {
                     progress.setProgress(success ? 100 : 0);
                     navigation.onPageLoaded(generation, success);
+                    finishPageRefresh(generation);
                     if (success) {
                         // Some WebExtensions expose only a default browser
                         // action. It is safe to use after this fresh tab has
@@ -658,6 +842,7 @@ public final class MainActivity extends ComponentActivity implements
                             + "; url=" + navigation.currentUrl()
             );
             navigation.onSessionUnavailable(generation);
+            finishPageRefresh(generation);
             pageAction = null;
             canGoBack = false;
             showBrowserState(
@@ -676,7 +861,7 @@ public final class MainActivity extends ComponentActivity implements
 
     private void dismissAuxiliarySession(GeckoSession session) {
         if (session == popupSession || popupView.getSession() == session) {
-            hidePopup();
+            discardPopup();
             return;
         }
         detachedSessions.remove(session);
@@ -685,8 +870,8 @@ public final class MainActivity extends ComponentActivity implements
         }
     }
 
-    private GeckoSession createDetachedSession() {
-        GeckoSession session = createSession(false, -1);
+    private GeckoSession createDetachedSession(ClipContext clipContext) {
+        GeckoSession session = createSession(false, -1, clipContext);
         detachedSessions.add(session);
         if (clipperExtension != null) {
             registerSessionDelegates(session);
@@ -694,7 +879,7 @@ public final class MainActivity extends ComponentActivity implements
         return session;
     }
 
-    private void replacePageSession(long generation) {
+    private void replacePageSession(long generation, ClipContext clipContext) {
         GeckoSession attached = pageView.getSession();
         if (attached != null) {
             pageView.releaseSession();
@@ -709,7 +894,7 @@ public final class MainActivity extends ComponentActivity implements
             }
         }
 
-        pageSession = createSession(true, generation);
+        pageSession = createSession(true, generation, clipContext);
         pageView.setSession(pageSession);
         pageView.coverUntilFirstPaint(getColor(R.color.clipper_background));
         setPageSessionActive(true);
@@ -735,7 +920,23 @@ public final class MainActivity extends ComponentActivity implements
         setPageSessionActive(true);
     }
 
+    private void restorePendingRepaint() {
+        if (!navigation.isRepaintPending()) {
+            return;
+        }
+        showBrowserState(
+                R.string.state_restoring_title,
+                R.string.state_restoring_message,
+                true,
+                false
+        );
+        setStatus(getString(R.string.status_restoring), R.color.clipper_text_muted);
+        navigation.maybeScheduleRepaintRecovery(this::recoverPageSession);
+    }
+
     private void recoverPageSession() {
+        finishPageRefresh();
+        discardPopup();
         String url = navigation.currentUrl();
         if (url == null || url.isBlank()) {
             showStartPage();
@@ -746,7 +947,15 @@ public final class MainActivity extends ComponentActivity implements
         Log.i(TAG, "Recovering generation=" + generation + "; url=" + url);
         pageAction = null;
         canGoBack = false;
-        replacePageSession(generation);
+        replacePageSession(
+                generation,
+                new ClipContext(
+                        currentHistoryEntryId,
+                        generation,
+                        url,
+                        documentRevision
+                )
+        );
         showBrowserState(
                 R.string.state_restoring_title,
                 R.string.state_restoring_message,
@@ -835,14 +1044,17 @@ public final class MainActivity extends ComponentActivity implements
         }
 
         String url = null;
+        Origin historyOrigin = null;
         if (Intent.ACTION_SEND.equals(intent.getAction())) {
             CharSequence shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
             url = ShareUrlExtractor.firstWebUrl(shared);
+            historyOrigin = Origin.SHARE;
         } else if (Intent.ACTION_VIEW.equals(intent.getAction())
                 && intent.getData() != null) {
             String candidate = intent.getData().toString();
             if (isWebUrl(candidate)) {
                 url = candidate;
+                historyOrigin = Origin.VIEW;
             }
         }
 
@@ -858,12 +1070,14 @@ public final class MainActivity extends ComponentActivity implements
             return;
         }
 
-        addressInput.setText(url);
-        loadUrl(url, true);
+        setAddressText(url);
+        loadUrl(url, true, historyOrigin);
     }
 
     private void showStartPage() {
-        addressInput.setText("");
+        currentHistoryEntryId = null;
+        currentPageTitle = null;
+        setAddressText("");
         String html = "<!doctype html><meta name=\"viewport\" "
                 + "content=\"width=device-width,initial-scale=1\">"
                 + "<style>body{font:17px system-ui;padding:34px;line-height:1.55;"
@@ -878,11 +1092,12 @@ public final class MainActivity extends ComponentActivity implements
                 + "<strong>Clip with Markdown Clipper</strong>.</p>"
                 + "<p>The page opens in a persistent private profile, then the "
                 + "clipper prepares clean Markdown for Obsidian.</p>"
-                + "<p>You can also paste a URL above and tap <code>Go</code>.</p>"
+                + "<p>You can also paste a URL above and press Go on the keyboard.</p>"
                 + "</div></main>";
         loadUrl(
                 "data:text/html;charset=utf-8," + Uri.encode(html),
-                false
+                false,
+                null
         );
     }
 
@@ -896,32 +1111,42 @@ public final class MainActivity extends ComponentActivity implements
         String url = lower.startsWith("http://") || lower.startsWith("https://")
                 ? raw
                 : "https://" + raw;
-        addressInput.setText(url);
-        loadUrl(url, false);
+        setAddressText(url);
+        loadUrl(url, false, Origin.TYPED);
     }
 
-    private void reloadCurrentPage() {
-        String typed = addressInput.getText().toString().trim();
-        if (!typed.isEmpty()) {
-            String lower = typed.toLowerCase(Locale.ROOT);
-            String url = lower.startsWith("http://") || lower.startsWith("https://")
-                    ? typed
-                    : "https://" + typed;
-            addressInput.setText(url);
-            loadUrl(url, false);
+    private void refreshCurrentPage() {
+        String currentUrl = navigation.currentUrl();
+        if (!isWebUrl(currentUrl)) {
+            finishPageRefresh();
+            showStartPage();
             return;
         }
 
-        String currentUrl = navigation.currentUrl();
-        if (currentUrl != null && !currentUrl.isBlank()) {
-            loadUrl(currentUrl, false);
-        } else {
-            showStartPage();
-        }
+        setAddressText(currentUrl);
+        loadUrl(currentUrl, false, null);
+        refreshGeneration = navigation.currentGeneration();
+        pageRefresh.setRefreshing(true);
+        updateClipButton();
     }
 
-    private void loadUrl(String url, boolean requestAutoClip) {
-        hidePopup();
+    private void loadUrl(
+            String url,
+            boolean requestAutoClip,
+            Origin historyOrigin
+    ) {
+        finishPageRefresh();
+        hideHistory();
+        discardPopup();
+        pendingPopupContext = null;
+        activePopupContext = null;
+        lastHandoffKey = null;
+        handoffPending = false;
+        pendingHandoffHistoryEntryId = null;
+        if (historyOrigin != null && isWebUrl(url)) {
+            currentPageTitle = null;
+            currentHistoryEntryId = recordHistoryReceipt(historyOrigin, url);
+        }
         long generation = navigation.beginNavigation(url, requestAutoClip);
         pageAction = null;
         canGoBack = false;
@@ -933,9 +1158,34 @@ public final class MainActivity extends ComponentActivity implements
                 false
         );
         setStatus(getString(R.string.status_loading), R.color.clipper_text_muted);
-        replacePageSession(generation);
+        replacePageSession(
+                generation,
+                new ClipContext(
+                        currentHistoryEntryId,
+                        generation,
+                        url,
+                        documentRevision
+                )
+        );
         pageSession.loadUri(url);
         updateClipButton();
+    }
+
+    private void setAddressText(String value) {
+        addressInput.setText(value != null ? value : "");
+    }
+
+    private void finishPageRefresh() {
+        refreshGeneration = -1;
+        if (pageRefresh != null) {
+            pageRefresh.setRefreshing(false);
+        }
+    }
+
+    private void finishPageRefresh(long generation) {
+        if (refreshGeneration == generation) {
+            finishPageRefresh();
+        }
     }
 
     private void maybeAutoOpenClipper() {
@@ -946,20 +1196,41 @@ public final class MainActivity extends ComponentActivity implements
         updateClipButton();
     }
 
+    private void selectWebsiteSurface() {
+        hideHistory();
+        selectedSurface = Surface.WEBSITE;
+        setPopupSessionActive(false);
+        updateClipButton();
+    }
+
     private void openClipper() {
+        hideHistory();
+        if (isPopupReady()) {
+            selectedSurface = Surface.CLIP;
+            setStatus(getString(R.string.status_clipper_open), R.color.clipper_success);
+            updateClipButton();
+            return;
+        }
         if (pageSession == null || !pageSession.isOpen()) {
+            selectedSurface = Surface.WEBSITE;
             setStatus(getString(R.string.status_restoring), R.color.clipper_error);
+            updateClipButton();
             recoverPageSession();
             return;
         }
         WebExtension.Action action = resolvedAction();
         if (!navigation.canClipManually() || !isActionEnabled(action)) {
+            selectedSurface = Surface.WEBSITE;
             setStatus("Waiting for this page to finish preparing…", R.color.clipper_text_muted);
+            updateClipButton();
             return;
         }
+        selectedSurface = Surface.CLIP;
         setStatus("Opening clipper…", R.color.clipper_text_muted);
+        pendingPopupContext = currentClipContext();
+        lastHandoffKey = null;
         navigation.onClipperOpened();
-        clipButton.setEnabled(false);
+        updateClipButton();
         action.click();
     }
 
@@ -971,12 +1242,86 @@ public final class MainActivity extends ComponentActivity implements
     }
 
     private void updateClipButton() {
-        clipButton.setEnabled(
-                navigation != null
-                        && navigation.canClipManually()
-                        && isActionEnabled(resolvedAction())
-                        && popupContainer.getVisibility() != View.VISIBLE
+        if (clipButton == null || websiteButton == null) {
+            return;
+        }
+
+        boolean historyVisible = historyPanel != null
+                && historyPanel.getVisibility() == View.VISIBLE;
+        boolean popupReady = isPopupReady();
+        boolean clipVisible = selectedSurface == Surface.CLIP
+                && popupReady
+                && !historyVisible;
+        boolean canOpenClip = navigation != null
+                && navigation.canClipManually()
+                && isActionEnabled(resolvedAction());
+
+        popupContainer.setVisibility(clipVisible ? View.VISIBLE : View.GONE);
+        setPopupSessionActive(activityStarted && clipVisible);
+        if (clipVisible) {
+            popupContainer.bringToFront();
+        }
+
+        boolean websiteSelected = selectedSurface == Surface.WEBSITE;
+        styleModeButton(websiteButton, websiteSelected);
+        styleModeButton(clipButton, !websiteSelected);
+        websiteButton.setSelected(websiteSelected);
+        clipButton.setSelected(!websiteSelected);
+        clipButton.setEnabled(popupReady || canOpenClip);
+        clipButton.setAlpha(clipButton.isEnabled() ? 1f : 0.5f);
+
+        websiteToolbar.setVisibility(websiteSelected ? View.VISIBLE : View.GONE);
+        progress.setVisibility(websiteSelected ? View.VISIBLE : View.GONE);
+        boolean canPullRefresh = websiteSelected
+                && !historyVisible
+                && navigation != null
+                && isWebUrl(navigation.currentUrl())
+                && (stateCard.getVisibility() != View.VISIBLE
+                || pageRefresh.isRefreshing());
+        pageRefresh.setEnabled(canPullRefresh);
+        pageRefresh.setImportantForAccessibility(
+                websiteSelected && !historyVisible
+                        ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                        : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         );
+        stateCard.setImportantForAccessibility(
+                websiteSelected && !historyVisible
+                        ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                        : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        );
+        popupContainer.setImportantForAccessibility(
+                clipVisible
+                        ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                        : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        );
+    }
+
+    private void styleModeButton(Button button, boolean selected) {
+        button.setBackgroundResource(
+                selected
+                        ? R.drawable.bg_button_primary
+                        : R.drawable.bg_button_secondary
+        );
+        button.setTextColor(getColor(
+                selected ? android.R.color.white : R.color.clipper_text
+        ));
+        button.setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        button.setElevation(selected ? dp(2) : 0);
+    }
+
+    private boolean isPopupReady() {
+        return popupSession != null
+                && popupSession.isOpen()
+                && popupView != null
+                && popupView.getSession() == popupSession
+                && isCurrentClipContext(activePopupContext);
+    }
+
+    private boolean isClipSurfaceVisible() {
+        return selectedSurface == Surface.CLIP
+                && isPopupReady()
+                && popupContainer != null
+                && popupContainer.getVisibility() == View.VISIBLE;
     }
 
     private static boolean isActionEnabled(WebExtension.Action action) {
@@ -1023,9 +1368,10 @@ public final class MainActivity extends ComponentActivity implements
             WebExtension extension,
             WebExtension.Action action
     ) {
-        if (popupContainer.getVisibility() == View.VISIBLE) {
-            hidePopup();
-            return null;
+        if (isPopupReady()) {
+            selectedSurface = Surface.CLIP;
+            updateClipButton();
+            return GeckoResult.fromValue(popupSession);
         }
         return createExtensionPopupSession();
     }
@@ -1035,39 +1381,64 @@ public final class MainActivity extends ComponentActivity implements
             WebExtension extension,
             WebExtension.Action action
     ) {
-        if (popupContainer.getVisibility() == View.VISIBLE
-                && popupSession != null
-                && popupSession.isOpen()) {
+        if (isPopupReady()) {
+            if (selectedSurface == Surface.CLIP) {
+                updateClipButton();
+            }
             return GeckoResult.fromValue(popupSession);
         }
         return createExtensionPopupSession();
     }
 
     private GeckoResult<GeckoSession> createExtensionPopupSession() {
-        hidePopup();
-        popupSession = createSession(false, -1);
+        ClipContext popupContext = pendingPopupContext;
+        if (popupContext == null) {
+            selectedSurface = Surface.WEBSITE;
+            updateClipButton();
+            Log.d(TAG, "Ignoring popup callback without a current native request");
+            return null;
+        }
+        pendingPopupContext = null;
+        boolean showWhenReady = selectedSurface == Surface.CLIP;
+        releasePopupSession();
+        popupSession = createSession(false, -1, popupContext);
+        activePopupContext = popupContext;
         registerSessionDelegates(popupSession);
-        showSessionInPopup(popupSession);
-        setStatus(getString(R.string.status_clipper_open), R.color.clipper_success);
+        attachSessionToPopup(popupSession, showWhenReady);
+        if (showWhenReady) {
+            setStatus(getString(R.string.status_clipper_open), R.color.clipper_success);
+        }
         return GeckoResult.fromValue(popupSession);
     }
 
     private void showSessionInPopup(GeckoSession session) {
-        GeckoSession old = popupView.releaseSession();
-        if (old != null && old != session && old.isOpen()) {
-            old.close();
+        attachSessionToPopup(session, true);
+    }
+
+    private void attachSessionToPopup(GeckoSession session, boolean show) {
+        if (show) {
+            hideHistory();
+        }
+        ClipContext sessionContext = sessionClipContexts.get(session);
+        GeckoSession attached = popupView.getSession();
+        if (attached != session) {
+            GeckoSession old = popupView.releaseSession();
+            if (old != null && old.isOpen()) {
+                old.close();
+            }
+            popupView.setSession(session);
         }
         detachedSessions.remove(session);
         popupSession = session;
-        popupView.setSession(session);
+        activePopupContext = sessionContext;
         popupView.coverUntilFirstPaint(getColor(R.color.clipper_surface));
-        setPopupSessionActive(activityStarted);
-        popupContainer.setVisibility(View.VISIBLE);
-        popupContainer.bringToFront();
+        if (show) {
+            selectedSurface = Surface.CLIP;
+        }
         updateClipButton();
     }
 
-    private void hidePopup() {
+    private void releasePopupSession() {
         if (popupContainer != null) {
             popupContainer.setVisibility(View.GONE);
         }
@@ -1084,7 +1455,100 @@ public final class MainActivity extends ComponentActivity implements
             popupSession.close();
         }
         popupSession = null;
+        activePopupContext = null;
+    }
+
+    private void discardPopup() {
+        pendingPopupContext = null;
+        releasePopupSession();
+        selectedSurface = Surface.WEBSITE;
         updateClipButton();
+    }
+
+    private void showHistory() {
+        selectWebsiteSurface();
+        historyPanel.render(historyRepository.entries());
+        pageView.setImportantForAccessibility(
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        );
+        stateCard.setImportantForAccessibility(
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        );
+        historyPanel.setVisibility(View.VISIBLE);
+        historyPanel.bringToFront();
+        historyPanel.focusForAccessibility();
+        updateClipButton();
+    }
+
+    private void hideHistory() {
+        if (historyPanel == null) {
+            return;
+        }
+        historyPanel.setVisibility(View.GONE);
+        if (pageView != null) {
+            pageView.setImportantForAccessibility(
+                    View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            );
+        }
+        if (stateCard != null) {
+            stateCard.setImportantForAccessibility(
+                    View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            );
+        }
+        updateClipButton();
+    }
+
+    private void confirmClearHistory() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.history_clear_title)
+                .setMessage(R.string.history_clear_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(
+                        R.string.history_clear_confirm,
+                        (dialog, which) -> {
+                            historyRepository.clear();
+                            currentHistoryEntryId = null;
+                            historyPanel.render(historyRepository.entries());
+                        }
+                )
+                .show();
+    }
+
+    private void openHistoryPage(ClipHistoryEntry entry) {
+        String url = entry.resolvedUrl();
+        if (url == null || url.isBlank()) {
+            url = entry.originalUrl();
+        }
+        if (!isWebUrl(url)) {
+            return;
+        }
+        hideHistory();
+        setAddressText(url);
+        loadUrl(url, false, Origin.VIEW);
+    }
+
+    private void openHistoryNote(ClipHistoryEntry entry) {
+        String openUri = entry.openUri();
+        if (openUri == null || openUri.isBlank()) {
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(openUri));
+            intent.setPackage(OBSIDIAN_PACKAGE);
+            startActivity(intent);
+            navigation.onExternalActivityLaunched();
+            setStatus(
+                    getString(R.string.status_note_opened),
+                    R.color.clipper_success
+            );
+        } catch (ActivityNotFoundException | SecurityException error) {
+            setStatus("Obsidian is not installed", R.color.clipper_error);
+            Toast.makeText(
+                    this,
+                    "No app is registered for obsidian: URLs.",
+                    Toast.LENGTH_LONG
+            ).show();
+        }
     }
 
     @Override
@@ -1092,7 +1556,10 @@ public final class MainActivity extends ComponentActivity implements
             WebExtension source,
             WebExtension.CreateTabDetails details
     ) {
-        GeckoSession session = createDetachedSession();
+        ClipContext clipContext = activePopupContext != null
+                ? activePopupContext
+                : currentClipContext();
+        GeckoSession session = createDetachedSession(clipContext);
         showSessionInPopup(session);
         return GeckoResult.fromValue(session);
     }
@@ -1106,10 +1573,11 @@ public final class MainActivity extends ComponentActivity implements
     public GeckoResult<AllowOrDeny> onUpdateTab(
             WebExtension extension,
             GeckoSession session,
-            WebExtension.UpdateTabDetails details
+        WebExtension.UpdateTabDetails details
     ) {
         if (details.url != null && isObsidianUri(details.url)) {
-            openObsidian(details.url);
+            ClipContext handoffContext = handoffContextForSession(session);
+            handleSaveHandoff(details.url, handoffContext);
             return GeckoResult.deny();
         }
         return GeckoResult.allow();
@@ -1121,7 +1589,7 @@ public final class MainActivity extends ComponentActivity implements
             GeckoSession session
     ) {
         if (session == popupSession) {
-            hidePopup();
+            discardPopup();
             return GeckoResult.allow();
         }
         if (detachedSessions.remove(session)) {
@@ -1133,33 +1601,275 @@ public final class MainActivity extends ComponentActivity implements
         return GeckoResult.deny();
     }
 
-    private void openObsidian(String url) {
+    private void handleSaveHandoff(String url, ClipContext suppliedContext) {
         runOnUiThread(() -> {
+            if (handoffPending) {
+                Log.d(TAG, "Ignoring duplicate Obsidian handoff callback");
+                return;
+            }
+
+            ClipContext popupContext = suppliedContext != null
+                    ? suppliedContext
+                    : activePopupContext;
+            ClipContext context = resolveHandoffContext(popupContext);
+            if (context == null) {
+                Log.w(TAG, "Ignoring stale or uncorrelated Obsidian handoff");
+                return;
+            }
+            String historyEntryId = context.historyEntryId;
+            ObsidianNoteTarget target = ObsidianNoteTarget.parseSaveUri(url);
+            String handoffKey = (historyEntryId != null
+                    ? historyEntryId
+                    : "untracked-" + context.navigationGeneration)
+                    + "|"
+                    + (target != null
+                    ? target.handoffKey()
+                    : Integer.toHexString(url.hashCode()));
+            if (handoffKey.equals(lastHandoffKey)) {
+                Log.d(TAG, "Ignoring duplicate Obsidian handoff callback");
+                return;
+            }
+
+            boolean trackSave = historyEntryId != null
+                    && target != null
+                    && target.handoffKey().getBytes(StandardCharsets.UTF_8).length
+                    <= ClipHistoryEntry.MAX_TARGET_UTF8_BYTES;
+            String launchUrl = trackSave
+                    ? ClipCallbackContract.addSuccessCallback(url, historyEntryId)
+                    : url;
+            handoffPending = true;
+            pendingHandoffHistoryEntryId = historyEntryId;
+            lastHandoffKey = handoffKey;
             try {
-                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(launchUrl));
+                intent.setPackage(OBSIDIAN_PACKAGE);
                 startActivity(intent);
-                navigation.onSaveHandoff();
-                handoffPending = true;
+                if (trackSave) {
+                    try {
+                        historyRepository.markSent(historyEntryId, target);
+                    } catch (RuntimeException error) {
+                        Log.e(TAG, "Could not persist Obsidian handoff", error);
+                    }
+                }
+                boolean isCurrentContext = isCurrentClipContext(context);
+                if (isCurrentContext) {
+                    navigation.onSaveHandoff();
+                }
                 // Tear down the overlay deterministically in this UI turn. The
                 // previous delayed View callback raced the Activity pause and
                 // could leave a dead full-screen Gecko surface on return.
-                hidePopup();
-                setStatus(getString(R.string.status_sent), R.color.clipper_success);
-            } catch (ActivityNotFoundException error) {
+                if (contextMatches(popupContext, activePopupContext)) {
+                    discardPopup();
+                }
+                if (isCurrentContext) {
+                    setStatus(
+                            getString(R.string.status_sent),
+                            R.color.clipper_success
+                    );
+                }
+            } catch (ActivityNotFoundException | SecurityException error) {
                 handoffPending = false;
-                setStatus("Obsidian is not installed", R.color.clipper_error);
-                Toast.makeText(
-                        this,
-                        "No app is registered for obsidian: URLs.",
-                        Toast.LENGTH_LONG
-                ).show();
+                pendingHandoffHistoryEntryId = null;
+                lastHandoffKey = null;
+                if (isCurrentClipContext(context)) {
+                    setStatus("Obsidian is not installed", R.color.clipper_error);
+                    Toast.makeText(
+                            this,
+                            "No app is registered for obsidian: URLs.",
+                            Toast.LENGTH_LONG
+                    ).show();
+                }
             }
         });
     }
 
+    private void updateHistoryPage(
+            ClipContext context,
+            String resolvedUrl,
+            String title
+    ) {
+        if (context == null || context.historyEntryId == null) {
+            return;
+        }
+        try {
+            historyRepository.updatePage(
+                    context.historyEntryId,
+                    resolvedUrl,
+                    title
+            );
+        } catch (IllegalArgumentException error) {
+            Log.w(TAG, "Skipping oversized page metadata in clip history");
+        }
+    }
+
+    private ClipContext currentClipContext() {
+        if (navigation == null) {
+            return null;
+        }
+        return new ClipContext(
+                currentHistoryEntryId,
+                navigation.currentGeneration(),
+                navigation.currentUrl(),
+                documentRevision
+        );
+    }
+
+    private ClipContext contextForSession(GeckoSession session) {
+        ClipContext context = session != null ? sessionClipContexts.get(session) : null;
+        if (context != null) {
+            return context;
+        }
+        if (session == pageSession) {
+            return currentClipContext();
+        }
+        return activePopupContext;
+    }
+
+    private ClipContext handoffContextForSession(GeckoSession session) {
+        // The extension updates the primary tab when saving, but the authority
+        // for that navigation is the popup request that is still visible. A
+        // page reload clears activePopupContext, so a delayed old request
+        // cannot be rebound to the page session's new document revision.
+        if (session == null || session == pageSession) {
+            return activePopupContext;
+        }
+        return contextForSession(session);
+    }
+
+    private ClipContext resolveHandoffContext(ClipContext context) {
+        if (context == null) {
+            return null;
+        }
+        long generation = context.navigationGeneration;
+        // A delayed delegate from an older share must never launch over the
+        // page that replaced it or mutate that older history entry.
+        if (!navigation.isCurrent(generation)) {
+            return null;
+        }
+        String currentUrl = navigation.currentUrl();
+        if (context != null && !sameSourceUrl(context.sourceUrl, currentUrl)) {
+            return null;
+        }
+        if (context.documentRevision != documentRevision) {
+            return null;
+        }
+
+        ClipHistoryEntry suppliedEntry = context != null
+                ? findHistoryEntry(context.historyEntryId)
+                : null;
+        ClipHistoryEntry currentEntry = findHistoryEntry(currentHistoryEntryId);
+
+        if (suppliedEntry != null && !suppliedEntry.isSent()) {
+            if (currentEntry != null
+                    && !currentEntry.id().equals(suppliedEntry.id())) {
+                return null;
+            }
+            currentHistoryEntryId = suppliedEntry.id();
+            return new ClipContext(
+                    suppliedEntry.id(),
+                    generation,
+                    currentUrl,
+                    documentRevision
+            );
+        }
+
+        // Reuse the rebound entry created after Clear History or a failed
+        // repeat handoff. Otherwise every retry would create another row.
+        if (currentEntry != null && !currentEntry.isSent()) {
+            return new ClipContext(
+                    currentEntry.id(),
+                    generation,
+                    currentUrl,
+                    documentRevision
+            );
+        }
+
+        // No usable receipt remains, or this page has already been clipped.
+        // Fork a fresh attempt so every Add-to-Obsidian action gets its own
+        // callback ID and exact resulting note target.
+        String url = navigation.currentUrl();
+        if (!isWebUrl(url)) {
+            return null;
+        }
+        currentHistoryEntryId = recordHistoryReceipt(Origin.VIEW, url);
+        ClipContext replacement = new ClipContext(
+                currentHistoryEntryId,
+                navigation.currentGeneration(),
+                url,
+                documentRevision
+        );
+        updateHistoryPage(replacement, url, currentPageTitle);
+        return replacement;
+    }
+
+    private String recordHistoryReceipt(Origin origin, String url) {
+        try {
+            return historyRepository.recordReceived(origin, url);
+        } catch (RuntimeException error) {
+            // History must never prevent the browser/clipper workflow. Very
+            // large URLs or an unavailable preference store remain usable,
+            // but that individual attempt is left untracked.
+            Log.w(TAG, "Continuing without a clip-history entry", error);
+            return null;
+        }
+    }
+
+    private ClipHistoryEntry findHistoryEntry(String entryId) {
+        if (entryId == null) {
+            return null;
+        }
+        for (ClipHistoryEntry entry : historyRepository.entries()) {
+            if (entryId.equals(entry.id())) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    private boolean isCurrentClipContext(ClipContext context) {
+        if (context == null
+                || !navigation.isCurrent(context.navigationGeneration)
+                || !sameSourceUrl(context.sourceUrl, navigation.currentUrl())
+                || context.documentRevision != documentRevision) {
+            return false;
+        }
+        if (context.historyEntryId == null) {
+            return currentHistoryEntryId == null;
+        }
+        return context.historyEntryId.equals(currentHistoryEntryId);
+    }
+
+    private boolean isCurrentDocumentContext(ClipContext context) {
+        return context != null
+                && navigation.isCurrent(context.navigationGeneration)
+                && sameSourceUrl(context.sourceUrl, navigation.currentUrl())
+                && context.documentRevision == documentRevision;
+    }
+
+    private static boolean contextMatches(ClipContext left, ClipContext right) {
+        if (left == null || right == null) {
+            return left == right;
+        }
+        if (left.navigationGeneration != right.navigationGeneration) {
+            return false;
+        }
+        if (!sameSourceUrl(left.sourceUrl, right.sourceUrl)) {
+            return false;
+        }
+        if (left.documentRevision != right.documentRevision) {
+            return false;
+        }
+        if (left.historyEntryId == null) {
+            return right.historyEntryId == null;
+        }
+        return left.historyEntryId.equals(right.historyEntryId);
+    }
+
     private void navigateBack() {
-        if (popupContainer.getVisibility() == View.VISIBLE) {
-            hidePopup();
+        if (historyPanel.getVisibility() == View.VISIBLE) {
+            hideHistory();
+        } else if (selectedSurface == Surface.CLIP) {
+            selectWebsiteSurface();
         } else if (pageSession != null && pageSession.isOpen() && canGoBack) {
             pageSession.goBack();
         } else {
@@ -1181,16 +1891,21 @@ public final class MainActivity extends ComponentActivity implements
         stateCard.bringToFront();
         if (popupContainer.getVisibility() == View.VISIBLE) {
             popupContainer.bringToFront();
+        } else if (historyPanel.getVisibility() == View.VISIBLE) {
+            historyPanel.bringToFront();
         }
+        updateClipButton();
     }
 
     private void hideBrowserState() {
         stateCard.setVisibility(View.GONE);
+        updateClipButton();
     }
 
     @Override
     protected void onDestroy() {
         destroying = true;
+        finishPageRefresh();
         if (navigation != null) {
             navigation.cancel();
         }
@@ -1198,7 +1913,7 @@ public final class MainActivity extends ComponentActivity implements
             clipperExtension.setActionDelegate(null);
             clipperExtension.setTabDelegate(null);
         }
-        hidePopup();
+        discardPopup();
         if (pageView != null) {
             pageView.releaseSession();
         }
@@ -1231,6 +1946,32 @@ public final class MainActivity extends ComponentActivity implements
         }
         String lower = url.toLowerCase(Locale.ROOT);
         return lower.startsWith("http://") || lower.startsWith("https://");
+    }
+
+    private static boolean sameSourceUrl(String left, String right) {
+        if (left == null || right == null) {
+            return left == right;
+        }
+        return left.equals(right);
+    }
+
+    private static final class ClipContext {
+        private final String historyEntryId;
+        private final long navigationGeneration;
+        private final String sourceUrl;
+        private final long documentRevision;
+
+        private ClipContext(
+                String historyEntryId,
+                long navigationGeneration,
+                String sourceUrl,
+                long documentRevision
+        ) {
+            this.historyEntryId = historyEntryId;
+            this.navigationGeneration = navigationGeneration;
+            this.sourceUrl = sourceUrl;
+            this.documentRevision = documentRevision;
+        }
     }
 
     private int dp(int value) {

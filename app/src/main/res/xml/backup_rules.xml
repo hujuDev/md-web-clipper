@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Clip history is local activity data and may contain private page metadata. -->
+    <exclude
+        domain="sharedpref"
+        path="clip_history.xml" />
+</full-backup-content>

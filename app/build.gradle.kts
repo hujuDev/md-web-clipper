@@ -10,8 +10,8 @@ android {
         applicationId = "dev.huju.geckoclipper"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
     }
 
@@ -50,6 +50,7 @@ android {
 
 dependencies {
     implementation("androidx.activity:activity:1.13.0")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
     implementation("org.mozilla.geckoview:geckoview:153.0.20260715202819")
     testImplementation("junit:junit:4.13.2")
 }

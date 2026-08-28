@@ -21,9 +21,7 @@ public final class ClipperApplication extends Application {
         super.onCreate();
         if (!isMainProcess()) {
             Log.d(TAG, "Skipping GeckoRuntime initialization in " + currentProcessName());
-            return;
         }
-        initializeRuntime();
     }
 
     private void initializeRuntime() {

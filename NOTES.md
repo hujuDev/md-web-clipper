@@ -44,7 +44,29 @@ emulator baseline does not have the user's Obsidian app and vault, so the exact
 Add-to-Obsidian → return → second-title flow remains pending on a physical
 device.
 
+## Native history design
+
+History records a separate, bounded attempt for each received URL and each
+repeat save. Its lifecycle is received → sent → saved. The sent transition is
+written only after Android launches the official `md.obsidian` package; the
+saved transition requires Obsidian's `x-success` callback and its returned
+content-free `obsidian://open` URI. This returned target captures the actual
+duplicate-suffixed filename, so a guessed requested path is never exposed as
+**Open note**.
+
+The callback activity shares one process-wide repository with the main
+activity, starts without warming Gecko, and cannot promote an entry that was
+never sent. History stores bounded URLs, titles, and sanitized note targets in
+app-private preferences, never Markdown content, and excludes that preference
+from Android backup and device transfer.
+
 ## Black return and stale-title diagnosis
+
+The August 2026 screenshot with the single Back / URL / Go / Clip row and
+“Loading shared URL…” status was fingerprinted to the original MVP APK. That
+literal and layout do not exist in the hardened builds. Version 0.3 uses an
+unmistakable Website / Clip switch and displays its version in the header so an
+old installation is easy to identify.
 
 GeckoView closes a `GeckoSession` before delivering content-process
 `onKill`/`onCrash`. The previous empty content delegate therefore left the
@@ -54,11 +76,26 @@ and reloads its last URL. Page and popup rendering are also deactivated while
 backgrounded, and the popup is synchronously detached before the Obsidian
 handoff.
 
+An open session is not proof that its compositor still has valid painted
+content. A successful Obsidian handoff therefore marks the page for mandatory
+fresh-session recovery. Separately, a 2.5-second foreground watchdog is armed
+when a previously painted document reports `onPaintStatusReset`; a missing
+replacement paint triggers the same fresh-session recovery. Initial slow loads
+do not arm this watchdog, avoiding reload loops.
+
+Website pull-to-refresh uses AndroidX `SwipeRefreshLayout` plus GeckoView's
+`InputResultDetail`, rather than top-level scroll position. The gate checks the
+touched scroll container, overscroll permissions, Gecko/content ownership,
+initial gesture direction, and asynchronous gesture identity before allowing
+the parent to intercept.
+
 The old clip title could cross into a new clip through same-tab WebExtension
 state, an uncancelled delayed popup open, or dynamic head metadata that still
 described the prior URL while the body had changed. Top-level clips now use
 fresh sessions, asynchronous callbacks are tied to a navigation generation,
-and the bundled extractor applies a conservative same-site metadata guard.
+each page start advances a document revision so even same-URL reload callbacks
+are rejected, and the bundled extractor applies a conservative same-site
+metadata guard.
 
 ## Startup crash root cause
 

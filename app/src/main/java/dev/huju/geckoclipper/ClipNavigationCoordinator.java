@@ -17,6 +17,7 @@ final class ClipNavigationCoordinator {
 
     private final Scheduler scheduler;
     private final long settleDelayMillis;
+    private final long repaintTimeoutMillis;
 
     private long generation;
     private String currentUrl;
@@ -27,15 +28,28 @@ final class ClipNavigationCoordinator {
     private boolean pageActionReady;
     private boolean recoveryNeeded;
     private boolean hostStarted;
+    private boolean everPaintedThisDocument;
+    private boolean repaintPending;
     private Runnable pendingAutoOpen;
+    private Runnable pendingRepaintRecovery;
 
     ClipNavigationCoordinator(Scheduler scheduler, long settleDelayMillis) {
+        this(scheduler, settleDelayMillis, 2_500);
+    }
+
+    ClipNavigationCoordinator(
+            Scheduler scheduler,
+            long settleDelayMillis,
+            long repaintTimeoutMillis
+    ) {
         this.scheduler = scheduler;
         this.settleDelayMillis = settleDelayMillis;
+        this.repaintTimeoutMillis = repaintTimeoutMillis;
     }
 
     long beginNavigation(String url, boolean requestAutoClip) {
         cancelPendingAutoOpen();
+        cancelPendingRepaintRecovery();
         generation++;
         currentUrl = url;
         autoClipRequested = requestAutoClip;
@@ -44,6 +58,8 @@ final class ClipNavigationCoordinator {
         firstContentfulPaint = false;
         pageActionReady = false;
         recoveryNeeded = false;
+        everPaintedThisDocument = false;
+        repaintPending = false;
         return generation;
     }
 
@@ -77,6 +93,8 @@ final class ClipNavigationCoordinator {
         pageLoaded = success;
         if (!success) {
             firstContentfulPaint = false;
+            repaintPending = false;
+            cancelPendingRepaintRecovery();
         }
     }
 
@@ -88,11 +106,17 @@ final class ClipNavigationCoordinator {
         pageLoaded = false;
         firstContentfulPaint = false;
         pageActionReady = false;
+        everPaintedThisDocument = false;
+        repaintPending = false;
+        cancelPendingRepaintRecovery();
     }
 
     void onFirstContentfulPaint(long callbackGeneration) {
         if (isCurrent(callbackGeneration)) {
             firstContentfulPaint = true;
+            everPaintedThisDocument = true;
+            repaintPending = false;
+            cancelPendingRepaintRecovery();
         }
     }
 
@@ -102,6 +126,8 @@ final class ClipNavigationCoordinator {
         }
         cancelPendingAutoOpen();
         firstContentfulPaint = false;
+        repaintPending = everPaintedThisDocument;
+        cancelPendingRepaintRecovery();
     }
 
     void onPageActionReady(long callbackGeneration) {
@@ -161,6 +187,8 @@ final class ClipNavigationCoordinator {
         firstContentfulPaint = false;
         pageActionReady = false;
         recoveryNeeded = true;
+        repaintPending = false;
+        cancelPendingRepaintRecovery();
     }
 
     boolean needsRecovery() {
@@ -170,6 +198,13 @@ final class ClipNavigationCoordinator {
     void onSaveHandoff() {
         autoClipRequested = false;
         cancelPendingAutoOpen();
+        requireFreshPageSurface();
+    }
+
+    void onExternalActivityLaunched() {
+        autoClipRequested = false;
+        cancelPendingAutoOpen();
+        requireFreshPageSurface();
     }
 
     void onClipperOpened() {
@@ -180,6 +215,7 @@ final class ClipNavigationCoordinator {
     void onHostStopped() {
         hostStarted = false;
         cancelPendingAutoOpen();
+        cancelPendingRepaintRecovery();
     }
 
     void onHostStarted() {
@@ -188,8 +224,41 @@ final class ClipNavigationCoordinator {
 
     void cancel() {
         cancelPendingAutoOpen();
+        cancelPendingRepaintRecovery();
         autoClipRequested = false;
         autoClipScheduled = false;
+    }
+
+    boolean isRepaintPending() {
+        return repaintPending;
+    }
+
+    void maybeScheduleRepaintRecovery(Runnable recoverPageSurface) {
+        if (!hostStarted
+                || !repaintPending
+                || firstContentfulPaint
+                || recoveryNeeded
+                || pendingRepaintRecovery != null) {
+            return;
+        }
+
+        long scheduledGeneration = generation;
+        pendingRepaintRecovery = () -> {
+            pendingRepaintRecovery = null;
+            if (scheduledGeneration != generation
+                    || !hostStarted
+                    || !repaintPending
+                    || firstContentfulPaint
+                    || recoveryNeeded) {
+                return;
+            }
+            pageLoaded = false;
+            pageActionReady = false;
+            repaintPending = false;
+            recoveryNeeded = true;
+            recoverPageSurface.run();
+        };
+        scheduler.postDelayed(pendingRepaintRecovery, repaintTimeoutMillis);
     }
 
     private void cancelPendingAutoOpen() {
@@ -198,6 +267,23 @@ final class ClipNavigationCoordinator {
             pendingAutoOpen = null;
         }
         autoClipScheduled = false;
+    }
+
+    private void cancelPendingRepaintRecovery() {
+        if (pendingRepaintRecovery != null) {
+            scheduler.removeCallbacks(pendingRepaintRecovery);
+            pendingRepaintRecovery = null;
+        }
+    }
+
+    private void requireFreshPageSurface() {
+        cancelPendingRepaintRecovery();
+        pageLoaded = false;
+        firstContentfulPaint = false;
+        pageActionReady = false;
+        everPaintedThisDocument = false;
+        repaintPending = false;
+        recoveryNeeded = true;
     }
 
     private boolean hasClipEligibleUrl() {

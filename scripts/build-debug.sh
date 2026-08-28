@@ -38,6 +38,16 @@ fi
 
 arm64_apk="${project_dir}/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk"
 x86_64_apk="${project_dir}/app/build/outputs/apk/debug/app-x86_64-debug.apk"
+version_name="$(
+    sed -nE 's/^[[:space:]]*versionName = "([^"]+)"/\1/p' \
+        "${project_dir}/app/build.gradle.kts" |
+        head -n 1
+)"
+
+if [[ -z "${version_name}" ]]; then
+    echo "Could not determine versionName from app/build.gradle.kts." >&2
+    exit 1
+fi
 
 for apk in "${arm64_apk}" "${x86_64_apk}"; do
     if ! unzip -t \
@@ -58,11 +68,11 @@ done
 
 install -m 0644 \
     "${arm64_apk}" \
-    "${project_dir}/markdown-clipper-0.1.0-arm64-debug.apk"
+    "${project_dir}/markdown-clipper-${version_name}-arm64-debug.apk"
 install -m 0644 \
     "${x86_64_apk}" \
-    "${project_dir}/markdown-clipper-0.1.0-x86_64-debug.apk"
+    "${project_dir}/markdown-clipper-${version_name}-x86_64-debug.apk"
 
 printf 'APKs ready:\n  %s\n  %s\n' \
-    "${project_dir}/markdown-clipper-0.1.0-arm64-debug.apk" \
-    "${project_dir}/markdown-clipper-0.1.0-x86_64-debug.apk"
+    "${project_dir}/markdown-clipper-${version_name}-arm64-debug.apk" \
+    "${project_dir}/markdown-clipper-${version_name}-x86_64-debug.apk"

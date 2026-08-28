@@ -11,4 +11,10 @@
     <color name="clipper_border">#D9D4EB</color>
     <color name="clipper_error">#B3261E</color>
     <color name="clipper_success">#287A55</color>
+    <color name="clipper_shared">#5846C5</color>
+    <color name="clipper_sent">#855B00</color>
+    <color name="clipper_chip_shared">#ECE8FF</color>
+    <color name="clipper_chip_opened">#EEECF2</color>
+    <color name="clipper_chip_sent">#FFF0C7</color>
+    <color name="clipper_chip_saved">#DFF3E9</color>
 </resources>

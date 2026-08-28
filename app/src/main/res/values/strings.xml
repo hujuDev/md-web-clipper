@@ -1,16 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Markdown Clipper</string>
-    <string name="clipper_title">Markdown Clipper</string>
     <string name="share_target_label">Clip with Markdown Clipper</string>
     <string name="status_starting">Starting Gecko…</string>
-    <string name="app_tagline">Share · preview · save</string>
+    <string name="app_tagline">Share · preview · save · v0.3</string>
     <string name="action_back">Back</string>
-    <string name="action_go">Go</string>
     <string name="action_reload">Reload</string>
-    <string name="action_clip">Clip page</string>
+    <string name="action_website">Website</string>
+    <string name="action_clip">Clip</string>
+    <string name="action_history">History</string>
     <string name="action_close">Close</string>
     <string name="action_retry">Try again</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_open_page">Open page</string>
+    <string name="action_open_note">Open note</string>
     <string name="address_hint">Paste or share a web URL</string>
     <string name="state_loading_title">Loading page</string>
     <string name="state_loading_message">Preparing a clean clipping view…</string>
@@ -22,7 +25,21 @@
     <string name="status_ready">Page ready</string>
     <string name="status_clipper_ready">Clipper ready</string>
     <string name="status_clipper_open">Clipper open</string>
-    <string name="status_sent">Sent to Obsidian · page kept ready</string>
+    <string name="status_sent">Sent to Obsidian · page refreshes on return</string>
     <string name="status_restoring">Restoring released Gecko session…</string>
     <string name="status_failed">Page failed to load</string>
+    <string name="status_note_opened">Opened note in Obsidian</string>
+    <string name="status_saved">Saved in Obsidian · available in History</string>
+    <string name="history_title">Clip history</string>
+    <string name="history_empty_title">No history yet</string>
+    <string name="history_empty_message">Share a web page with Markdown Clipper. It will appear here before you send it to Obsidian.</string>
+    <string name="history_status_shared">Shared with app</string>
+    <string name="history_status_opened">Opened in app</string>
+    <string name="history_status_sent">Sent to Obsidian</string>
+    <string name="history_status_saved">Saved in Obsidian</string>
+    <string name="history_note_target_value">Note target · %1$s</string>
+    <string name="history_note_awaiting_confirmation">Open note becomes available after Obsidian confirms the exact file.</string>
+    <string name="history_clear_title">Clear clip history?</string>
+    <string name="history_clear_message">This removes the app’s local history only. It does not delete any Obsidian notes.</string>
+    <string name="history_clear_confirm">Clear history</string>
 </resources>
