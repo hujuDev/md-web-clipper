@@ -139,6 +139,7 @@ final class HistoryPanel extends LinearLayout {
     }
 
     private LinearLayout createEntryCard(ClipHistoryEntry entry) {
+        String noteOpenUri = entry.openUri();
         LinearLayout card = new LinearLayout(getContext());
         card.setOrientation(VERTICAL);
         card.setPadding(dp(15), dp(14), dp(15), dp(14));
@@ -211,16 +212,20 @@ final class HistoryPanel extends LinearLayout {
         }
 
         if (entry.isSent() && !entry.isSaved()) {
-            TextView unavailable = new TextView(getContext());
-            unavailable.setText(R.string.history_note_awaiting_confirmation);
-            unavailable.setTextColor(getContext().getColor(R.color.clipper_text_muted));
-            unavailable.setTextSize(12);
-            LayoutParams unavailableParams = new LayoutParams(
+            TextView noteAvailability = new TextView(getContext());
+            noteAvailability.setText(noteOpenUri == null
+                    ? R.string.history_note_awaiting_confirmation
+                    : R.string.history_note_pending_confirmation);
+            noteAvailability.setTextColor(
+                    getContext().getColor(R.color.clipper_text_muted)
+            );
+            noteAvailability.setTextSize(12);
+            LayoutParams noteAvailabilityParams = new LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
             );
-            unavailableParams.topMargin = dp(6);
-            card.addView(unavailable, unavailableParams);
+            noteAvailabilityParams.topMargin = dp(6);
+            card.addView(noteAvailability, noteAvailabilityParams);
         }
 
         LinearLayout actions = new LinearLayout(getContext());
@@ -232,7 +237,7 @@ final class HistoryPanel extends LinearLayout {
         openPage.setOnClickListener(view -> listener.onOpenPage(entry));
         actions.addView(openPage, new LayoutParams(0, dp(48), 1));
 
-        if (entry.openUri() != null && !entry.openUri().isBlank()) {
+        if (noteOpenUri != null && !noteOpenUri.isBlank()) {
             Button openNote = primaryButton(
                     getContext(),
                     getContext().getString(R.string.action_open_note)

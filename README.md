@@ -46,11 +46,14 @@ Obsidian.
 
 ## Clip history
 
-- Every valid shared, opened, or pasted web URL gets a local history entry.
+- Every valid shared, externally opened, or pasted web URL gets a local history
+  entry. Reopening an existing card with **Open page** reuses that entry.
 - Entries distinguish pages merely received by the app, save handoffs sent to
   Obsidian, and saves confirmed by Obsidian.
-- Obsidian's success callback supplies the exact created file, including any
-  duplicate-name suffix. Only then does **Open note** become available.
+- A normal sent note can be opened immediately using its requested filename.
+  Obsidian's success callback later replaces that provisional target with the
+  exact created file, including any duplicate-name suffix. Daily notes still
+  wait for that callback because their dated filename cannot be predicted.
 - Each repeat clip gets a separate attempt. Saved entries retain a content-free
   `obsidian://open` target; renaming or moving the note can make it stale.
 - History is app-private, newest first, bounded to the latest 100 entries, and
@@ -86,8 +89,8 @@ The build runs Android lint and unit tests, then produces separate APKs for a
 physical ARM64 phone and an x86_64 emulator:
 
 ```text
-markdown-clipper-0.3.0-arm64-debug.apk
-markdown-clipper-0.3.0-x86_64-debug.apk
+markdown-clipper-0.3.1-arm64-debug.apk
+markdown-clipper-0.3.1-x86_64-debug.apk
 ```
 
 These APKs are debug-signed and intended for local testing only.
@@ -96,7 +99,7 @@ With USB debugging enabled, install it with:
 
 ```bash
 ./.android-sdk/platform-tools/adb install -r \
-  markdown-clipper-0.3.0-arm64-debug.apk
+  markdown-clipper-0.3.1-arm64-debug.apk
 ```
 
 ## Test on a device
@@ -109,7 +112,9 @@ With USB debugging enabled, install it with:
    Pull down from the top to refresh, then switch back to Clip.
 5. Edit the address and confirm the keyboard's Go action opens the new URL.
 6. Open **History** and confirm article A advances from **Sent to Obsidian** to
-   **Saved in Obsidian**, then use **Open note** to return to the exact note.
+   **Saved in Obsidian**. Confirm **Open note** is already available while sent
+   and still opens the exact note after confirmation. Confirm **Open page**
+   does not add another history row.
 7. Paste or share article B, clip it, and save it to Obsidian.
 8. Confirm the new note has article B's title and article B's content—not
    article A's title with a duplicate suffix.
@@ -125,7 +130,7 @@ the matching ABI APK:
 ```bash
 ./scripts/smoke-adb.sh \
   --serial emulator-5554 \
-  --apk markdown-clipper-0.3.0-x86_64-debug.apk
+  --apk markdown-clipper-0.3.1-x86_64-debug.apk
 ```
 
 The smoke suite installs the APK and checks plain launch, a cold URL share,
@@ -139,10 +144,10 @@ main process after return. It saves bounded logs under `diagnostics/`.
 - The first run is slower because Gecko and the extension initialize.
 - The extension is rebranded at build time; Obsidian-owned icon assets are
   removed.
-- The earlier launch and consecutive-share baseline was verified on an API
-  36.1 x86_64 emulator. The current session-recovery and title-isolation fixes
-  pass local regression tests and Android lint, but their final
-  Add-to-Obsidian return flow still needs the physical-device check above.
+- Launch and consecutive-share behavior was verified on an API 36.1 x86_64
+  emulator. Version 0.3's session recovery and history flow were also exercised
+  on a physical Samsung device. New changes still require the matching device
+  checks above after each build.
 - Play Store production hardening, automated UI tests, a full accessibility
   audit, and release signing are out of scope for this spike.
 

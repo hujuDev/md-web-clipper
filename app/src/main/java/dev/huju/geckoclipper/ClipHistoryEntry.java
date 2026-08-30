@@ -201,11 +201,12 @@ public final class ClipHistoryEntry {
     }
 
     public String openUri() {
-        // The requested filename may differ from what Obsidian actually
-        // created (for example, when it adds a duplicate-name suffix). Only
-        // expose an open action after the success callback supplies the exact
-        // target.
-        return isSaved() && target != null ? target.openUri() : null;
+        // A regular new-note handoff already provides a safe requested file
+        // target, so it can be opened immediately. The later success callback
+        // still replaces it with Obsidian's exact target when, for example, a
+        // duplicate-name suffix was added. Daily-note requests naturally stay
+        // unavailable because their target has no predictable open URI.
+        return isSent() && target != null ? target.openUri() : null;
     }
 
     public String noteLabel() {

@@ -38,21 +38,23 @@ An earlier build was verified on an API 36.1 x86_64 emulator for:
 - the three-scenario `scripts/smoke-adb.sh` regression suite passes with empty
   crash buffers.
 
-The current lifecycle/title fixes pass deterministic local regressions, lint,
-and both ABI builds. No Android target is attached to this build host, and the
-emulator baseline does not have the user's Obsidian app and vault, so the exact
-Add-to-Obsidian → return → second-title flow remains pending on a physical
-device.
+The lifecycle/title fixes pass deterministic local regressions, lint, and both
+ABI builds. Their session recovery and history flow were subsequently exercised
+on a physical Samsung device with Obsidian. No Android target is attached to
+this build host, so each new interaction change still needs the documented
+physical-device check.
 
 ## Native history design
 
 History records a separate, bounded attempt for each received URL and each
 repeat save. Its lifecycle is received → sent → saved. The sent transition is
-written only after Android launches the official `md.obsidian` package; the
-saved transition requires Obsidian's `x-success` callback and its returned
-content-free `obsidian://open` URI. This returned target captures the actual
-duplicate-suffixed filename, so a guessed requested path is never exposed as
-**Open note**.
+written only after Android launches the official `md.obsidian` package. A
+normal new-note request immediately exposes its sanitized, content-free
+`obsidian://open` target as **Open note**; that target is provisional because
+Obsidian may add a duplicate-name suffix. The saved transition replaces it
+with the exact target returned by Obsidian's `x-success` callback. Daily-note
+requests remain unavailable until that callback because their filename cannot
+be predicted.
 
 The callback activity shares one process-wide repository with the main
 activity, starts without warming Gecko, and cannot promote an entry that was
@@ -60,13 +62,17 @@ never sent. History stores bounded URLs, titles, and sanitized note targets in
 app-private preferences, never Markdown content, and excludes that preference
 from Android backup and device transfer.
 
+History's **Open page** action explicitly reuses the selected entry instead of
+recording another receipt. If that entry was already sent, a new attempt is
+created only when the reopened page is actually clipped again.
+
 ## Black return and stale-title diagnosis
 
 The August 2026 screenshot with the single Back / URL / Go / Clip row and
 “Loading shared URL…” status was fingerprinted to the original MVP APK. That
 literal and layout do not exist in the hardened builds. Version 0.3 uses an
-unmistakable Website / Clip switch and displays its version in the header so an
-old installation is easy to identify.
+unmistakable Website / Clip switch; later builds retain that layout and display
+their version in the header so an old installation is easy to identify.
 
 GeckoView closes a `GeckoSession` before delivering content-process
 `onKill`/`onCrash`. The previous empty content delegate therefore left the

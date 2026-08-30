@@ -152,7 +152,7 @@ public final class MainActivity extends ComponentActivity implements
             if (isWebUrl(restoredUrl)) {
                 setAddressText(restoredUrl);
             }
-            loadUrl(restoredUrl, false, null);
+            loadPage(PageLoadRequest.preserve(restoredUrl, false));
         } else {
             handleIntent(getIntent());
         }
@@ -207,6 +207,9 @@ public final class MainActivity extends ComponentActivity implements
                 );
             }
             pendingHandoffHistoryEntryId = null;
+        }
+        if (historyPanel.getVisibility() == View.VISIBLE) {
+            historyPanel.render(historyRepository.entries());
         }
         maybeAutoOpenClipper();
     }
@@ -1071,7 +1074,7 @@ public final class MainActivity extends ComponentActivity implements
         }
 
         setAddressText(url);
-        loadUrl(url, true, historyOrigin);
+        loadPage(PageLoadRequest.recorded(url, true, historyOrigin));
     }
 
     private void showStartPage() {
@@ -1094,11 +1097,10 @@ public final class MainActivity extends ComponentActivity implements
                 + "clipper prepares clean Markdown for Obsidian.</p>"
                 + "<p>You can also paste a URL above and press Go on the keyboard.</p>"
                 + "</div></main>";
-        loadUrl(
+        loadPage(PageLoadRequest.preserve(
                 "data:text/html;charset=utf-8," + Uri.encode(html),
-                false,
-                null
-        );
+                false
+        ));
     }
 
     private void loadTypedUrl() {
@@ -1112,7 +1114,7 @@ public final class MainActivity extends ComponentActivity implements
                 ? raw
                 : "https://" + raw;
         setAddressText(url);
-        loadUrl(url, false, Origin.TYPED);
+        loadPage(PageLoadRequest.recorded(url, false, Origin.TYPED));
     }
 
     private void refreshCurrentPage() {
@@ -1124,17 +1126,14 @@ public final class MainActivity extends ComponentActivity implements
         }
 
         setAddressText(currentUrl);
-        loadUrl(currentUrl, false, null);
+        loadPage(PageLoadRequest.preserve(currentUrl, false));
         refreshGeneration = navigation.currentGeneration();
         pageRefresh.setRefreshing(true);
         updateClipButton();
     }
 
-    private void loadUrl(
-            String url,
-            boolean requestAutoClip,
-            Origin historyOrigin
-    ) {
+    private void loadPage(PageLoadRequest request) {
+        String url = request.url();
         finishPageRefresh();
         hideHistory();
         discardPopup();
@@ -1143,11 +1142,18 @@ public final class MainActivity extends ComponentActivity implements
         lastHandoffKey = null;
         handoffPending = false;
         pendingHandoffHistoryEntryId = null;
-        if (historyOrigin != null && isWebUrl(url)) {
-            currentPageTitle = null;
-            currentHistoryEntryId = recordHistoryReceipt(historyOrigin, url);
-        }
-        long generation = navigation.beginNavigation(url, requestAutoClip);
+        PageLoadRequest.HistoryBinding historyBinding = request.resolveHistory(
+                currentHistoryEntryId,
+                currentPageTitle,
+                isWebUrl(url),
+                this::recordHistoryReceipt
+        );
+        currentHistoryEntryId = historyBinding.entryId();
+        currentPageTitle = historyBinding.title();
+        long generation = navigation.beginNavigation(
+                url,
+                request.autoClipRequested()
+        );
         pageAction = null;
         canGoBack = false;
         progress.setProgress(0);
@@ -1515,16 +1521,12 @@ public final class MainActivity extends ComponentActivity implements
     }
 
     private void openHistoryPage(ClipHistoryEntry entry) {
-        String url = entry.resolvedUrl();
-        if (url == null || url.isBlank()) {
-            url = entry.originalUrl();
-        }
-        if (!isWebUrl(url)) {
+        PageLoadRequest request = PageLoadRequest.reopenHistory(entry);
+        if (!isWebUrl(request.url())) {
             return;
         }
-        hideHistory();
-        setAddressText(url);
-        loadUrl(url, false, Origin.VIEW);
+        setAddressText(request.url());
+        loadPage(request);
     }
 
     private void openHistoryNote(ClipHistoryEntry entry) {

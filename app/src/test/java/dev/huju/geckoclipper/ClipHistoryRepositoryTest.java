@@ -116,8 +116,9 @@ public final class ClipHistoryRepositoryTest {
     @Test
     public void lifecycleIsIdempotentAndSavedTargetReplacesRequestedTarget() {
         FakeClock clock = new FakeClock(500);
+        MemoryStorage storage = new MemoryStorage();
         ClipHistoryRepository repository = repository(
-                new MemoryStorage(),
+                storage,
                 clock,
                 new SequentialIds(),
                 100
@@ -131,6 +132,12 @@ public final class ClipHistoryRepositoryTest {
         );
 
         assertTrue(repository.markSent(id, requested));
+        repository = repository(
+                storage,
+                clock,
+                new SequentialIds(),
+                100
+        );
         ClipHistoryEntry sent = repository.entries().get(0);
         assertEquals(ClipStatus.SENT_TO_OBSIDIAN, sent.status());
         assertTrue(sent.isSent());
@@ -138,7 +145,10 @@ public final class ClipHistoryRepositoryTest {
         assertEquals(Long.valueOf(501), sent.sentAt());
         assertNull(sent.savedAt());
         assertEquals("Notes · Article", sent.noteLabel());
-        assertNull(sent.openUri());
+        assertEquals(
+                "obsidian://open?vault=Notes&file=Article",
+                sent.openUri()
+        );
 
         repository.updatePage(id, "https://other.example", "Other page");
         sent = repository.entries().get(0);
@@ -252,9 +262,11 @@ public final class ClipHistoryRepositoryTest {
 
     @Test
     public void dailyRequestBecomesOpenableOnlyAfterActualCallback() {
+        MemoryStorage storage = new MemoryStorage();
+        FakeClock clock = new FakeClock(800);
         ClipHistoryRepository repository = repository(
-                new MemoryStorage(),
-                new FakeClock(800),
+                storage,
+                clock,
                 new SequentialIds(),
                 100
         );
@@ -263,6 +275,12 @@ public final class ClipHistoryRepositoryTest {
                 "obsidian://daily?vault=Journal&content=secret"
         );
         repository.markSent(id, daily);
+        repository = repository(
+                storage,
+                clock,
+                new SequentialIds(),
+                100
+        );
         assertNull(repository.entries().get(0).openUri());
 
         ObsidianNoteTarget actual = ObsidianNoteTarget.parseOpenUri(

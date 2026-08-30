@@ -29,6 +29,9 @@ identifiers, not the product name.
 - **history entry** — an app-private record created when a web URL is shared
   with or opened in Markdown Clipper, then advanced as its save handoff is
   launched and confirmed.
+- **history reopen** — loading a history entry's source page without recording
+  another receipt; the existing entry remains bound to that page until a new
+  share, typed/external navigation, or repeat save creates another attempt.
 - **note target** — the sanitized Obsidian vault and note path retained from a
   save handoff or its success callback; clip content is never stored in native
   history.

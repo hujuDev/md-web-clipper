@@ -3,7 +3,7 @@
     <string name="app_name">Markdown Clipper</string>
     <string name="share_target_label">Clip with Markdown Clipper</string>
     <string name="status_starting">Starting Gecko…</string>
-    <string name="app_tagline">Share · preview · save · v0.3</string>
+    <string name="app_tagline">Share · preview · save · v0.3.1</string>
     <string name="action_back">Back</string>
     <string name="action_reload">Reload</string>
     <string name="action_website">Website</string>
@@ -29,7 +29,7 @@
     <string name="status_restoring">Restoring released Gecko session…</string>
     <string name="status_failed">Page failed to load</string>
     <string name="status_note_opened">Opened note in Obsidian</string>
-    <string name="status_saved">Saved in Obsidian · available in History</string>
+    <string name="status_saved">Saved in Obsidian · exact note confirmed</string>
     <string name="history_title">Clip history</string>
     <string name="history_empty_title">No history yet</string>
     <string name="history_empty_message">Share a web page with Markdown Clipper. It will appear here before you send it to Obsidian.</string>
@@ -38,7 +38,8 @@
     <string name="history_status_sent">Sent to Obsidian</string>
     <string name="history_status_saved">Saved in Obsidian</string>
     <string name="history_note_target_value">Note target · %1$s</string>
-    <string name="history_note_awaiting_confirmation">Open note becomes available after Obsidian confirms the exact file.</string>
+    <string name="history_note_pending_confirmation">Open note uses the requested filename until Obsidian confirms the exact saved file.</string>
+    <string name="history_note_awaiting_confirmation">Open note becomes available when Obsidian returns the exact file.</string>
     <string name="history_clear_title">Clear clip history?</string>
     <string name="history_clear_message">This removes the app’s local history only. It does not delete any Obsidian notes.</string>
     <string name="history_clear_confirm">Clear history</string>
