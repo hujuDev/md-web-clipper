@@ -489,6 +489,37 @@ public final class ClipHistoryRepositoryTest {
     }
 
     @Test
+    public void deletingOneEntryIsDurableAndLeavesItsNeighborsUntouched() {
+        MemoryStorage storage = new MemoryStorage();
+        ClipHistoryRepository repository = repository(
+                storage,
+                new FakeClock(10),
+                new SequentialIds(),
+                100
+        );
+        String oldest = repository.recordReceived(Origin.SHARE, "https://one.test");
+        String middle = repository.recordReceived(Origin.VIEW, "https://two.test");
+        String newest = repository.recordReceived(Origin.TYPED, "https://three.test");
+
+        assertTrue(repository.delete(middle));
+        assertFalse(repository.delete(middle));
+        assertFalse(repository.delete("missing"));
+        assertEquals(List.of(newest, oldest), repository.entries().stream()
+                .map(ClipHistoryEntry::id)
+                .toList());
+
+        ClipHistoryRepository reloaded = repository(
+                storage,
+                new FakeClock(20),
+                new SequentialIds(),
+                100
+        );
+        assertEquals(List.of(newest, oldest), reloaded.entries().stream()
+                .map(ClipHistoryEntry::id)
+                .toList());
+    }
+
+    @Test
     public void failedStorageWriteDoesNotPublishInMemoryMutation() {
         MemoryStorage storage = new MemoryStorage();
         ClipHistoryRepository repository = repository(

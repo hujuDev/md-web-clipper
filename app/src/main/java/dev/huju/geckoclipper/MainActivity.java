@@ -2,7 +2,9 @@ package dev.huju.geckoclipper;
 
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
@@ -71,13 +73,12 @@ public final class MainActivity extends ComponentActivity implements
     private SwipeRefreshLayout pageRefresh;
     private View popupContainer;
     private EditText addressInput;
-    private LinearLayout websiteToolbar;
     private ProgressBar progress;
-    private TextView status;
-    private Button websiteButton;
-    private Button clipButton;
+    private ImageButton surfaceToggleButton;
     private ImageButton historyButton;
+    private ImageButton settingsButton;
     private HistoryPanel historyPanel;
+    private SettingsPanel settingsPanel;
     private LinearLayout stateCard;
     private TextView stateTitle;
     private TextView stateMessage;
@@ -105,6 +106,11 @@ public final class MainActivity extends ComponentActivity implements
     private long documentRevision;
     private long refreshGeneration = -1;
     private boolean destroying;
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(AppSettings.themedContext(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -228,6 +234,7 @@ public final class MainActivity extends ComponentActivity implements
         super.onNewIntent(intent);
         setIntent(intent);
         hideHistory();
+        hideSettings();
         discardPopup();
         handleIntent(intent);
     }
@@ -236,150 +243,6 @@ public final class MainActivity extends ComponentActivity implements
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(getColor(R.color.clipper_background));
-
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(16), dp(10), dp(12), dp(8));
-        header.setBackgroundColor(getColor(R.color.clipper_background));
-
-        LinearLayout brand = new LinearLayout(this);
-        brand.setOrientation(LinearLayout.VERTICAL);
-        TextView brandTitle = new TextView(this);
-        brandTitle.setText(R.string.app_name);
-        brandTitle.setTextColor(getColor(R.color.clipper_text));
-        brandTitle.setTextSize(20);
-        brandTitle.setTypeface(Typeface.DEFAULT_BOLD);
-        brand.addView(brandTitle);
-
-        TextView tagline = new TextView(this);
-        tagline.setText(R.string.app_tagline);
-        tagline.setTextColor(getColor(R.color.clipper_text_muted));
-        tagline.setTextSize(12);
-        brand.addView(tagline);
-        header.addView(
-                brand,
-                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1)
-        );
-
-        historyButton = new ImageButton(this);
-        historyButton.setImageResource(R.drawable.ic_history);
-        historyButton.setBackgroundResource(R.drawable.bg_button_secondary);
-        historyButton.setContentDescription(getString(R.string.action_history));
-        historyButton.setTooltipText(getString(R.string.action_history));
-        historyButton.setPadding(dp(11), dp(11), dp(11), dp(11));
-        historyButton.setOnClickListener(view -> showHistory());
-        LinearLayout.LayoutParams historyParams =
-                new LinearLayout.LayoutParams(dp(48), dp(48));
-        header.addView(historyButton, historyParams);
-        root.addView(
-                header,
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-        );
-
-        LinearLayout modeSwitch = new LinearLayout(this);
-        modeSwitch.setOrientation(LinearLayout.HORIZONTAL);
-        modeSwitch.setPadding(dp(4), dp(4), dp(4), dp(4));
-        modeSwitch.setBackgroundResource(R.drawable.bg_mode_switch);
-
-        websiteButton = secondaryButton(getString(R.string.action_website));
-        websiteButton.setOnClickListener(view -> selectWebsiteSurface());
-        modeSwitch.addView(
-                websiteButton,
-                new LinearLayout.LayoutParams(0, dp(48), 1)
-        );
-
-        clipButton = secondaryButton(getString(R.string.action_clip));
-        clipButton.setEnabled(false);
-        clipButton.setOnClickListener(view -> openClipper());
-        LinearLayout.LayoutParams clipModeParams =
-                new LinearLayout.LayoutParams(0, dp(48), 1);
-        clipModeParams.setMarginStart(dp(4));
-        modeSwitch.addView(clipButton, clipModeParams);
-
-        LinearLayout.LayoutParams modeParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        modeParams.setMargins(dp(12), 0, dp(12), dp(6));
-        root.addView(modeSwitch, modeParams);
-
-        websiteToolbar = new LinearLayout(this);
-        websiteToolbar.setOrientation(LinearLayout.HORIZONTAL);
-        websiteToolbar.setGravity(Gravity.CENTER_VERTICAL);
-        websiteToolbar.setPadding(dp(10), dp(2), dp(10), dp(10));
-
-        Button backButton = secondaryButton("‹");
-        backButton.setTextSize(24);
-        backButton.setContentDescription(getString(R.string.action_back));
-        backButton.setOnClickListener(view -> navigateBack());
-        websiteToolbar.addView(
-                backButton,
-                new LinearLayout.LayoutParams(dp(48), dp(48))
-        );
-
-        addressInput = new EditText(this);
-        addressInput.setSingleLine(true);
-        addressInput.setHint(R.string.address_hint);
-        addressInput.setTextColor(getColor(R.color.clipper_text));
-        addressInput.setHintTextColor(getColor(R.color.clipper_text_muted));
-        addressInput.setTextSize(14);
-        addressInput.setBackgroundResource(R.drawable.bg_address);
-        addressInput.setImeOptions(EditorInfo.IME_ACTION_GO);
-        addressInput.setInputType(
-                android.text.InputType.TYPE_CLASS_TEXT
-                        | android.text.InputType.TYPE_TEXT_VARIATION_URI
-        );
-        addressInput.setOnEditorActionListener((view, actionId, event) -> {
-            boolean keyboardGo = actionId == EditorInfo.IME_ACTION_GO;
-            boolean enter = event != null
-                    && event.getAction() == KeyEvent.ACTION_DOWN
-                    && event.getKeyCode() == KeyEvent.KEYCODE_ENTER;
-            if (keyboardGo || enter) {
-                loadTypedUrl();
-                return true;
-            }
-            return false;
-        });
-        LinearLayout.LayoutParams addressParams =
-                new LinearLayout.LayoutParams(0, dp(48), 1);
-        addressParams.setMarginStart(dp(7));
-        websiteToolbar.addView(addressInput, addressParams);
-
-        Button reloadButton = secondaryButton("↻");
-        reloadButton.setTextSize(20);
-        reloadButton.setContentDescription(getString(R.string.action_reload));
-        reloadButton.setOnClickListener(view -> refreshCurrentPage());
-        LinearLayout.LayoutParams reloadParams =
-                new LinearLayout.LayoutParams(dp(48), dp(48));
-        reloadParams.setMarginStart(dp(7));
-        websiteToolbar.addView(reloadButton, reloadParams);
-
-        root.addView(
-                websiteToolbar,
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-        );
-
-        progress = new ProgressBar(
-                this,
-                null,
-                android.R.attr.progressBarStyleHorizontal
-        );
-        progress.setMax(100);
-        progress.setProgress(0);
-        root.addView(
-                progress,
-                new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        dp(3)
-                )
-        );
 
         FrameLayout browserFrame = new FrameLayout(this);
         browserFrame.setBackgroundColor(getColor(R.color.clipper_background));
@@ -440,10 +303,41 @@ public final class MainActivity extends ComponentActivity implements
             public void onOpenNote(ClipHistoryEntry entry) {
                 openHistoryNote(entry);
             }
+
+            @Override
+            public void onDeleteRequested(ClipHistoryEntry entry) {
+                confirmDeleteHistoryEntry(entry);
+            }
         });
         historyPanel.setVisibility(View.GONE);
         browserFrame.addView(
                 historyPanel,
+                new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                )
+        );
+
+        settingsPanel = new SettingsPanel(
+                this,
+                BuildConfig.VERSION_NAME,
+                AppSettings.themeMode(this),
+                new SettingsPanel.Listener() {
+                    @Override
+                    public void onClose() {
+                        hideSettings();
+                    }
+
+                    @Override
+                    public void onThemeSelected(AppSettings.ThemeMode mode) {
+                        AppSettings.setThemeMode(MainActivity.this, mode);
+                        recreate();
+                    }
+                }
+        );
+        settingsPanel.setVisibility(View.GONE);
+        browserFrame.addView(
+                settingsPanel,
                 new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
@@ -459,15 +353,98 @@ public final class MainActivity extends ComponentActivity implements
                 )
         );
 
-        status = new TextView(this);
-        status.setText(R.string.status_starting);
-        status.setTextColor(getColor(R.color.clipper_text_muted));
-        status.setTextSize(12);
-        status.setGravity(Gravity.CENTER_VERTICAL);
-        status.setBackgroundResource(R.drawable.bg_status_bar);
-        status.setPadding(dp(14), dp(8), dp(14), dp(8));
+        progress = new ProgressBar(
+                this,
+                null,
+                android.R.attr.progressBarStyleHorizontal
+        );
+        progress.setMax(100);
+        progress.setProgress(0);
         root.addView(
-                status,
+                progress,
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        dp(3)
+                )
+        );
+
+        LinearLayout bottomToolbar = new LinearLayout(this);
+        bottomToolbar.setOrientation(LinearLayout.HORIZONTAL);
+        bottomToolbar.setGravity(Gravity.CENTER_VERTICAL);
+        bottomToolbar.setPadding(dp(8), dp(7), dp(8), dp(7));
+        bottomToolbar.setBackgroundResource(R.drawable.bg_bottom_toolbar);
+        bottomToolbar.setElevation(dp(12));
+
+        surfaceToggleButton = toolbarButton(R.drawable.ic_clip, R.string.action_show_clip);
+        surfaceToggleButton.setOnClickListener(view -> {
+            if (selectedSurface == Surface.WEBSITE) {
+                openClipper();
+            } else {
+                selectWebsiteSurface();
+            }
+        });
+        bottomToolbar.addView(
+                surfaceToggleButton,
+                new LinearLayout.LayoutParams(dp(48), dp(48))
+        );
+
+        addressInput = new EditText(this);
+        addressInput.setSingleLine(true);
+        addressInput.setHint(R.string.address_hint);
+        addressInput.setTextColor(getColor(R.color.clipper_text));
+        addressInput.setHintTextColor(getColor(R.color.clipper_text_muted));
+        addressInput.setTextSize(14);
+        addressInput.setBackgroundResource(R.drawable.bg_address);
+        addressInput.setImeOptions(EditorInfo.IME_ACTION_GO);
+        addressInput.setInputType(
+                android.text.InputType.TYPE_CLASS_TEXT
+                        | android.text.InputType.TYPE_TEXT_VARIATION_URI
+        );
+        addressInput.setOnEditorActionListener((view, actionId, event) -> {
+            boolean keyboardGo = actionId == EditorInfo.IME_ACTION_GO;
+            boolean enter = event != null
+                    && event.getAction() == KeyEvent.ACTION_DOWN
+                    && event.getKeyCode() == KeyEvent.KEYCODE_ENTER;
+            if (keyboardGo || enter) {
+                loadTypedUrl();
+                return true;
+            }
+            return false;
+        });
+        LinearLayout.LayoutParams addressParams =
+                new LinearLayout.LayoutParams(0, dp(48), 1);
+        addressParams.setMarginStart(dp(6));
+        addressParams.setMarginEnd(dp(6));
+        bottomToolbar.addView(addressInput, addressParams);
+
+        historyButton = toolbarButton(R.drawable.ic_history, R.string.action_history);
+        historyButton.setOnClickListener(view -> {
+            if (historyPanel.getVisibility() == View.VISIBLE) {
+                hideHistory();
+            } else {
+                showHistory();
+            }
+        });
+        bottomToolbar.addView(
+                historyButton,
+                new LinearLayout.LayoutParams(dp(48), dp(48))
+        );
+
+        settingsButton = toolbarButton(R.drawable.ic_settings, R.string.action_settings);
+        settingsButton.setOnClickListener(view -> {
+            if (settingsPanel.getVisibility() == View.VISIBLE) {
+                hideSettings();
+            } else {
+                showSettings();
+            }
+        });
+        LinearLayout.LayoutParams settingsParams =
+                new LinearLayout.LayoutParams(dp(48), dp(48));
+        settingsParams.setMarginStart(dp(2));
+        bottomToolbar.addView(settingsButton, settingsParams);
+
+        root.addView(
+                bottomToolbar,
                 new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
@@ -475,6 +452,16 @@ public final class MainActivity extends ComponentActivity implements
         );
 
         setContentView(root);
+    }
+
+    private ImageButton toolbarButton(int iconResource, int labelResource) {
+        ImageButton button = new ImageButton(this);
+        button.setImageResource(iconResource);
+        button.setBackgroundResource(R.drawable.bg_toolbar_button);
+        button.setContentDescription(getString(labelResource));
+        button.setTooltipText(getString(labelResource));
+        button.setPadding(dp(11), dp(11), dp(11), dp(11));
+        return button;
     }
 
     private View createStateCard() {
@@ -1081,21 +1068,30 @@ public final class MainActivity extends ComponentActivity implements
         currentHistoryEntryId = null;
         currentPageTitle = null;
         setAddressText("");
+        boolean dark = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        String pageBackground = dark ? "#121118" : "#fbfaff";
+        String cardBackground = dark ? "#1e1c27" : "#ffffff";
+        String textColor = dark ? "#f1effa" : "#29243d";
+        String borderColor = dark ? "#444052" : "#d9d4eb";
+        String accentColor = dark ? "#c8beff" : "#5846c5";
         String html = "<!doctype html><meta name=\"viewport\" "
                 + "content=\"width=device-width,initial-scale=1\">"
                 + "<style>body{font:17px system-ui;padding:34px;line-height:1.55;"
-                + "color:#29243d;background:#fbfaff;margin:0}main{max-width:620px;"
+                + "color:" + textColor + ";background:" + pageBackground
+                + ";margin:0}main{max-width:620px;"
                 + "margin:auto}h1{font-size:30px;line-height:1.15;margin:0 0 14px}"
-                + ".card{background:white;border:1px solid #d9d4eb;border-radius:18px;"
+                + ".card{background:" + cardBackground + ";border:1px solid "
+                + borderColor + ";border-radius:18px;"
                 + "padding:22px;box-shadow:0 8px 30px #35286b12}"
-                + "strong{color:#5846c5}code{background:#efecff;padding:3px 6px;"
-                + "border-radius:6px}</style><main><div class=\"card\">"
+                + "strong{color:" + accentColor + "}</style>"
+                + "<main><div class=\"card\">"
                 + "<h1>Ready when you are</h1>"
                 + "<p>Share a link from any Android app and choose "
                 + "<strong>Clip with Markdown Clipper</strong>.</p>"
                 + "<p>The page opens in a persistent private profile, then the "
                 + "clipper prepares clean Markdown for Obsidian.</p>"
-                + "<p>You can also paste a URL above and press Go on the keyboard.</p>"
+                + "<p>You can also paste a URL into the toolbar and press Go on the keyboard.</p>"
                 + "</div></main>";
         loadPage(PageLoadRequest.preserve(
                 "data:text/html;charset=utf-8," + Uri.encode(html),
@@ -1136,6 +1132,7 @@ public final class MainActivity extends ComponentActivity implements
         String url = request.url();
         finishPageRefresh();
         hideHistory();
+        hideSettings();
         discardPopup();
         pendingPopupContext = null;
         activePopupContext = null;
@@ -1204,6 +1201,7 @@ public final class MainActivity extends ComponentActivity implements
 
     private void selectWebsiteSurface() {
         hideHistory();
+        hideSettings();
         selectedSurface = Surface.WEBSITE;
         setPopupSessionActive(false);
         updateClipButton();
@@ -1211,6 +1209,7 @@ public final class MainActivity extends ComponentActivity implements
 
     private void openClipper() {
         hideHistory();
+        hideSettings();
         if (isPopupReady()) {
             selectedSurface = Surface.CLIP;
             setStatus(getString(R.string.status_clipper_open), R.color.clipper_success);
@@ -1248,16 +1247,19 @@ public final class MainActivity extends ComponentActivity implements
     }
 
     private void updateClipButton() {
-        if (clipButton == null || websiteButton == null) {
+        if (surfaceToggleButton == null) {
             return;
         }
 
         boolean historyVisible = historyPanel != null
                 && historyPanel.getVisibility() == View.VISIBLE;
+        boolean settingsVisible = settingsPanel != null
+                && settingsPanel.getVisibility() == View.VISIBLE;
+        boolean overlayVisible = historyVisible || settingsVisible;
         boolean popupReady = isPopupReady();
         boolean clipVisible = selectedSurface == Surface.CLIP
                 && popupReady
-                && !historyVisible;
+                && !overlayVisible;
         boolean canOpenClip = navigation != null
                 && navigation.canClipManually()
                 && isActionEnabled(resolvedAction());
@@ -1269,29 +1271,37 @@ public final class MainActivity extends ComponentActivity implements
         }
 
         boolean websiteSelected = selectedSurface == Surface.WEBSITE;
-        styleModeButton(websiteButton, websiteSelected);
-        styleModeButton(clipButton, !websiteSelected);
-        websiteButton.setSelected(websiteSelected);
-        clipButton.setSelected(!websiteSelected);
-        clipButton.setEnabled(popupReady || canOpenClip);
-        clipButton.setAlpha(clipButton.isEnabled() ? 1f : 0.5f);
+        surfaceToggleButton.setImageResource(
+                websiteSelected ? R.drawable.ic_clip : R.drawable.ic_website
+        );
+        surfaceToggleButton.setContentDescription(getString(
+                websiteSelected
+                        ? R.string.action_show_clip
+                        : R.string.action_show_website
+        ));
+        surfaceToggleButton.setTooltipText(surfaceToggleButton.getContentDescription());
+        surfaceToggleButton.setEnabled(!websiteSelected || popupReady || canOpenClip);
+        surfaceToggleButton.setAlpha(surfaceToggleButton.isEnabled() ? 1f : 0.45f);
+        historyButton.setSelected(historyVisible);
+        settingsButton.setSelected(settingsVisible);
 
-        websiteToolbar.setVisibility(websiteSelected ? View.VISIBLE : View.GONE);
         progress.setVisibility(websiteSelected ? View.VISIBLE : View.GONE);
+        addressInput.setEnabled(websiteSelected && !overlayVisible);
+        addressInput.setAlpha(addressInput.isEnabled() ? 1f : 0.68f);
         boolean canPullRefresh = websiteSelected
-                && !historyVisible
+                && !overlayVisible
                 && navigation != null
                 && isWebUrl(navigation.currentUrl())
                 && (stateCard.getVisibility() != View.VISIBLE
                 || pageRefresh.isRefreshing());
         pageRefresh.setEnabled(canPullRefresh);
         pageRefresh.setImportantForAccessibility(
-                websiteSelected && !historyVisible
+                websiteSelected && !overlayVisible
                         ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
                         : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         );
         stateCard.setImportantForAccessibility(
-                websiteSelected && !historyVisible
+                websiteSelected && !overlayVisible
                         ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
                         : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         );
@@ -1300,19 +1310,6 @@ public final class MainActivity extends ComponentActivity implements
                         ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
                         : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         );
-    }
-
-    private void styleModeButton(Button button, boolean selected) {
-        button.setBackgroundResource(
-                selected
-                        ? R.drawable.bg_button_primary
-                        : R.drawable.bg_button_secondary
-        );
-        button.setTextColor(getColor(
-                selected ? android.R.color.white : R.color.clipper_text
-        ));
-        button.setTypeface(selected ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-        button.setElevation(selected ? dp(2) : 0);
     }
 
     private boolean isPopupReady() {
@@ -1486,11 +1483,47 @@ public final class MainActivity extends ComponentActivity implements
         updateClipButton();
     }
 
+    private void showSettings() {
+        hideHistory();
+        settingsPanel.showSettings();
+        pageView.setImportantForAccessibility(
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        );
+        stateCard.setImportantForAccessibility(
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        );
+        popupContainer.setImportantForAccessibility(
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        );
+        settingsPanel.setVisibility(View.VISIBLE);
+        settingsPanel.bringToFront();
+        settingsPanel.focusForAccessibility();
+        updateClipButton();
+    }
+
     private void hideHistory() {
         if (historyPanel == null) {
             return;
         }
         historyPanel.setVisibility(View.GONE);
+        if (pageView != null) {
+            pageView.setImportantForAccessibility(
+                    View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            );
+        }
+        if (stateCard != null) {
+            stateCard.setImportantForAccessibility(
+                    View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            );
+        }
+        updateClipButton();
+    }
+
+    private void hideSettings() {
+        if (settingsPanel == null) {
+            return;
+        }
+        settingsPanel.setVisibility(View.GONE);
         if (pageView != null) {
             pageView.setImportantForAccessibility(
                     View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
@@ -1514,6 +1547,24 @@ public final class MainActivity extends ComponentActivity implements
                         (dialog, which) -> {
                             historyRepository.clear();
                             currentHistoryEntryId = null;
+                            historyPanel.render(historyRepository.entries());
+                        }
+                )
+                .show();
+    }
+
+    private void confirmDeleteHistoryEntry(ClipHistoryEntry entry) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.history_delete_title)
+                .setMessage(R.string.history_delete_message)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(
+                        R.string.history_delete_confirm,
+                        (dialog, which) -> {
+                            if (historyRepository.delete(entry.id())
+                                    && entry.id().equals(currentHistoryEntryId)) {
+                                currentHistoryEntryId = null;
+                            }
                             historyPanel.render(historyRepository.entries());
                         }
                 )
@@ -1868,7 +1919,11 @@ public final class MainActivity extends ComponentActivity implements
     }
 
     private void navigateBack() {
-        if (historyPanel.getVisibility() == View.VISIBLE) {
+        if (settingsPanel.getVisibility() == View.VISIBLE) {
+            if (!settingsPanel.navigateBack()) {
+                hideSettings();
+            }
+        } else if (historyPanel.getVisibility() == View.VISIBLE) {
             hideHistory();
         } else if (selectedSurface == Surface.CLIP) {
             selectWebsiteSurface();
@@ -1893,6 +1948,8 @@ public final class MainActivity extends ComponentActivity implements
         stateCard.bringToFront();
         if (popupContainer.getVisibility() == View.VISIBLE) {
             popupContainer.bringToFront();
+        } else if (settingsPanel.getVisibility() == View.VISIBLE) {
+            settingsPanel.bringToFront();
         } else if (historyPanel.getVisibility() == View.VISIBLE) {
             historyPanel.bringToFront();
         }
@@ -1932,8 +1989,6 @@ public final class MainActivity extends ComponentActivity implements
     }
 
     private void setStatus(String message, int colorResource) {
-        status.setText(message);
-        status.setTextColor(getColor(colorResource));
         Log.d(TAG, message);
     }
 

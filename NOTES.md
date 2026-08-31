@@ -64,15 +64,17 @@ from Android backup and device transfer.
 
 History's **Open page** action explicitly reuses the selected entry instead of
 recording another receipt. If that entry was already sent, a new attempt is
-created only when the reopened page is actually clipped again.
+created only when the reopened page is actually clipped again. Individual
+entries can be deleted through their card action; deletion changes native
+history only and never sends a delete request to Obsidian.
 
 ## Black return and stale-title diagnosis
 
 The August 2026 screenshot with the single Back / URL / Go / Clip row and
 “Loading shared URL…” status was fingerprinted to the original MVP APK. That
-literal and layout do not exist in the hardened builds. Version 0.3 uses an
-unmistakable Website / Clip switch; later builds retain that layout and display
-their version in the header so an old installation is easy to identify.
+literal and layout do not exist in the hardened builds. Version 0.3 used an
+unmistakable Website / Clip switch. Version 0.4 replaces it with a Firefox-style
+bottom toolbar and moves its version identifier to Settings → About.
 
 GeckoView closes a `GeckoSession` before delivering content-process
 `onKill`/`onCrash`. The previous empty content delegate therefore left the

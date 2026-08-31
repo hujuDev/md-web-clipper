@@ -3,6 +3,7 @@
     <color name="clipper_background">#F6F4FF</color>
     <color name="clipper_surface">#FFFFFF</color>
     <color name="clipper_surface_muted">#EFECFF</color>
+    <color name="clipper_state_surface">#FAFFFFFF</color>
     <color name="clipper_primary">#6750D8</color>
     <color name="clipper_primary_pressed">#5140B8</color>
     <color name="clipper_primary_disabled">#B7AFE3</color>

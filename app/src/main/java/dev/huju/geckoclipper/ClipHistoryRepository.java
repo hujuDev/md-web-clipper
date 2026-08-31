@@ -172,6 +172,18 @@ public final class ClipHistoryRepository {
         persist(List.of());
     }
 
+    /** Removes one history entry without affecting any Obsidian note. */
+    public synchronized boolean delete(String id) {
+        int index = indexOf(id);
+        if (index < 0) {
+            return false;
+        }
+        List<ClipHistoryEntry> updated = new ArrayList<>(entries);
+        updated.remove(index);
+        persist(updated);
+        return true;
+    }
+
     private String nextUniqueId() {
         for (int attempt = 0; attempt < 32; attempt++) {
             String candidate = idGenerator.nextId();

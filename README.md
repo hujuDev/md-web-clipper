@@ -34,15 +34,18 @@ Obsidian.
 
 ## Website and Clip screens
 
-- The persistent **Website / Clip** switch replaces the old Go and Clip action
-  buttons. Press Go on the Android keyboard to submit an edited address.
+- A Firefox-style bottom toolbar contains one Website/Clip icon toggle, the
+  address field, History, and Settings. The toggle icon indicates the surface
+  that will open next. Press Go on the Android keyboard to submit an address.
 - Switching to Website keeps an open clip draft alive; switching back to Clip
   restores it immediately. Refreshing, navigating to a new URL, or completing
   an Obsidian handoff discards that old draft.
 - Pull down from the top of the Website screen to refresh the committed page.
-  The refresh icon remains available for accessibility and as a fallback.
 - Pull-to-refresh consults Gecko's touched scroll container and touch ownership,
   so nested scrollers and website-handled gestures are not intercepted.
+- Settings offers System default, Light, and Dark themes. System is the initial
+  choice and follows Android automatically. App name and version live on the
+  nested About page instead of taking space on the browser screen.
 
 ## Clip history
 
@@ -57,8 +60,9 @@ Obsidian.
 - Each repeat clip gets a separate attempt. Saved entries retain a content-free
   `obsidian://open` target; renaming or moving the note can make it stale.
 - History is app-private, newest first, bounded to the latest 100 entries, and
-  can be cleared without affecting any Obsidian notes. Its preference file is
-  excluded from Android cloud backup and device transfer.
+  supports deleting one entry or clearing everything without affecting any
+  Obsidian notes. Its preference file is excluded from Android cloud backup
+  and device transfer.
 
 ## Build
 
@@ -89,8 +93,8 @@ The build runs Android lint and unit tests, then produces separate APKs for a
 physical ARM64 phone and an x86_64 emulator:
 
 ```text
-markdown-clipper-0.3.1-arm64-debug.apk
-markdown-clipper-0.3.1-x86_64-debug.apk
+markdown-clipper-0.4.0-arm64-debug.apk
+markdown-clipper-0.4.0-x86_64-debug.apk
 ```
 
 These APKs are debug-signed and intended for local testing only.
@@ -99,14 +103,14 @@ With USB debugging enabled, install it with:
 
 ```bash
 ./.android-sdk/platform-tools/adb install -r \
-  markdown-clipper-0.3.1-arm64-debug.apk
+  markdown-clipper-0.4.0-arm64-debug.apk
 ```
 
 ## Test on a device
 
 1. Install the APK and ensure Obsidian has a vault open.
 2. Share article A and choose **Clip with Markdown Clipper**.
-3. Use the **Website / Clip** switch, tap **Add to Obsidian**, then return to
+3. Use the toolbar surface toggle, tap **Add to Obsidian**, then return to
    Markdown Clipper.
 4. Confirm the app briefly restores article A and never leaves a black surface.
    Pull down from the top to refresh, then switch back to Clip.
@@ -120,6 +124,9 @@ With USB debugging enabled, install it with:
    article A's title with a duplicate suffix.
 9. Clip article B a second time and confirm History keeps both save attempts
    and opens the correct duplicate-suffixed note for each one.
+10. Delete one History card and confirm its Obsidian note is untouched. Check
+    Settings → Theme in System, Light, and Dark, then verify the app name and
+    version under Settings → About.
 
 For authenticated sites, log in inside Markdown Clipper once. Cookies and
 extension storage persist in the app's Gecko profile.
@@ -130,7 +137,7 @@ the matching ABI APK:
 ```bash
 ./scripts/smoke-adb.sh \
   --serial emulator-5554 \
-  --apk markdown-clipper-0.3.1-x86_64-debug.apk
+  --apk markdown-clipper-0.4.0-x86_64-debug.apk
 ```
 
 The smoke suite installs the APK and checks plain launch, a cold URL share,

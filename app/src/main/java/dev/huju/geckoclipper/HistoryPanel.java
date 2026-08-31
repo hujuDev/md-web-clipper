@@ -9,6 +9,7 @@ import android.view.Gravity;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -28,6 +29,8 @@ final class HistoryPanel extends LinearLayout {
         void onOpenPage(ClipHistoryEntry entry);
 
         void onOpenNote(ClipHistoryEntry entry);
+
+        void onDeleteRequested(ClipHistoryEntry entry);
     }
 
     private final Listener listener;
@@ -164,6 +167,17 @@ final class HistoryPanel extends LinearLayout {
         LayoutParams timeParams = new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         timeParams.setMarginStart(dp(8));
         meta.addView(time, timeParams);
+
+        ImageButton delete = new ImageButton(getContext());
+        delete.setImageResource(R.drawable.ic_delete);
+        delete.setBackgroundResource(R.drawable.bg_toolbar_button);
+        delete.setContentDescription(getContext().getString(R.string.action_delete));
+        delete.setTooltipText(getContext().getString(R.string.action_delete));
+        delete.setPadding(dp(10), dp(10), dp(10), dp(10));
+        delete.setOnClickListener(view -> listener.onDeleteRequested(entry));
+        LayoutParams deleteParams = new LayoutParams(dp(42), dp(42));
+        deleteParams.setMarginStart(dp(4));
+        meta.addView(delete, deleteParams);
         card.addView(meta);
 
         TextView title = new TextView(getContext());
