@@ -64,19 +64,24 @@ public final class HistoryCardModelTest {
     }
 
     @Test
-    public void overdueClipIsNotConfirmedUnlessItsNoteIsInTheVault() {
+    public void overdueClipIsOnlyFlaggedWhenTheVaultShowsNoNote() {
+        // Obsidian does not call back on every version, so a missing
+        // confirmation alone proves nothing; only an absent note does.
         assertEquals(
-                HistoryCardModel.Chip.NOT_CONFIRMED,
+                HistoryCardModel.Chip.SENT,
                 HistoryCardModel.chip(sent(), NotePresence.UNKNOWN, OVERDUE)
+        );
+        assertEquals(
+                HistoryCardModel.Chip.SENT,
+                HistoryCardModel.chip(sent(), NotePresence.PRESENT, OVERDUE)
         );
         assertEquals(
                 HistoryCardModel.Chip.NOT_CONFIRMED,
                 HistoryCardModel.chip(sent(), NotePresence.MISSING, OVERDUE)
         );
-        // The note exists, so the lost callback isn't worth a red warning.
         assertEquals(
                 HistoryCardModel.Chip.SENT,
-                HistoryCardModel.chip(sent(), NotePresence.PRESENT, OVERDUE)
+                HistoryCardModel.chip(sent(), NotePresence.MISSING, SENT_AT + 1_000)
         );
     }
 
@@ -86,5 +91,26 @@ public final class HistoryCardModelTest {
                 HistoryCardModel.Chip.SAVED,
                 HistoryCardModel.chip(saved(), NotePresence.MISSING, OVERDUE)
         );
+    }
+
+    @Test
+    public void historyIsOrderedByLatestActivityNewestFirst() {
+        ClipHistoryEntry receivedOnly = ClipHistoryEntry.received(
+                "recv", Origin.SHARE, "https://example.com/recv", 5_000);
+        ClipHistoryEntry sentLater = ClipHistoryEntry.received(
+                "late", Origin.SHARE, "https://example.com/late", 1_000)
+                .withSent(9_000, ObsidianNoteTarget.parseSaveUri("obsidian://new?file=A"));
+        ClipHistoryEntry sentEarly = ClipHistoryEntry.received(
+                "early", Origin.SHARE, "https://example.com/early", 2_000)
+                .withSent(3_000, ObsidianNoteTarget.parseSaveUri("obsidian://new?file=B"));
+
+        assertEquals(
+                java.util.List.of("late", "recv", "early"),
+                HistoryCardModel.newestFirst(
+                        java.util.List.of(receivedOnly, sentEarly, sentLater)
+                ).stream().map(ClipHistoryEntry::id).toList()
+        );
+        assertEquals(9_000, HistoryCardModel.activityTime(sentLater));
+        assertEquals(5_000, HistoryCardModel.activityTime(receivedOnly));
     }
 }

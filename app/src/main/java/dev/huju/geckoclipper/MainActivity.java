@@ -1680,15 +1680,15 @@ public final class MainActivity extends ComponentActivity implements
         if (entry != null) {
             Log.w(TAG, "Obsidian never confirmed clip " + entry.id()
                     + " sent at " + entry.sentAt());
-            // The callback can get lost even though the note was written, so
-            // only ask the user to clip again when the note really isn't there.
             notePresence.check(entry, presence -> {
-                if (presence == NotePresence.PRESENT) {
-                    Log.i(TAG, "Clip " + entry.id()
-                            + " has no confirmation but its note exists");
-                    renderHistory();
-                } else {
+                // Obsidian often never calls back, so only a note that is
+                // absent from the vault is worth interrupting the user for.
+                if (presence == NotePresence.MISSING) {
                     showUnconfirmedClipDialog(entry);
+                } else {
+                    Log.i(TAG, "Clip " + entry.id() + " has no confirmation; note is "
+                            + presence);
+                    renderHistory();
                 }
             });
             return;

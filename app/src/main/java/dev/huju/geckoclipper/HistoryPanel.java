@@ -109,7 +109,7 @@ final class HistoryPanel extends LinearLayout {
             list.addView(createEmptyState());
             return;
         }
-        for (ClipHistoryEntry entry : entries) {
+        for (ClipHistoryEntry entry : HistoryCardModel.newestFirst(entries)) {
             list.addView(createEntryCard(entry), cardLayoutParams());
         }
     }
@@ -168,7 +168,7 @@ final class HistoryPanel extends LinearLayout {
         );
 
         TextView time = new TextView(getContext());
-        time.setText(formatTime(relevantTime(entry)));
+        time.setText(formatTime(HistoryCardModel.activityTime(entry)));
         time.setTextColor(getContext().getColor(R.color.clipper_text_muted));
         time.setTextSize(12);
         time.setGravity(Gravity.END);
@@ -325,16 +325,6 @@ final class HistoryPanel extends LinearLayout {
             return entry.resolvedUrl();
         }
         return entry.originalUrl();
-    }
-
-    private static long relevantTime(ClipHistoryEntry entry) {
-        if (entry.savedAt() != null) {
-            return entry.savedAt();
-        }
-        if (entry.sentAt() != null) {
-            return entry.sentAt();
-        }
-        return entry.receivedAt();
     }
 
     private static String formatTime(long timestamp) {
