@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 final class AppSettings {
     private static final String PREFERENCES = "app_settings";
     private static final String THEME_KEY = "theme";
+    private static final String VAULT_FOLDER_KEY = "vault_folder_uri";
 
     enum ThemeMode {
         SYSTEM("system"),
@@ -39,6 +40,21 @@ final class AppSettings {
 
     static void setThemeMode(Context context, ThemeMode mode) {
         preferences(context).edit().putString(THEME_KEY, mode.preferenceValue).apply();
+    }
+
+    /** The document-tree URI of the vault folder the user granted, or null. */
+    static String vaultFolderUri(Context context) {
+        return preferences(context).getString(VAULT_FOLDER_KEY, null);
+    }
+
+    static void setVaultFolderUri(Context context, String uri) {
+        SharedPreferences.Editor editor = preferences(context).edit();
+        if (uri == null) {
+            editor.remove(VAULT_FOLDER_KEY);
+        } else {
+            editor.putString(VAULT_FOLDER_KEY, uri);
+        }
+        editor.apply();
     }
 
     /** Applies an activity-local override while leaving System truly system-driven. */

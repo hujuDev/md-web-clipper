@@ -2,6 +2,7 @@ package dev.huju.geckoclipper;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.text.TextUtils;
@@ -17,6 +18,7 @@ import android.widget.TextView;
 import java.text.DateFormat;
 import java.util.Date;
 import java.util.List;
+import java.util.function.Function;
 
 /** Native history surface layered above the live Gecko page. */
 @SuppressLint("ViewConstructor") // This programmatic-only view requires a listener.
@@ -34,6 +36,7 @@ final class HistoryPanel extends LinearLayout {
     }
 
     private final Listener listener;
+    private Function<String, NotePresence> presenceLookup = id -> NotePresence.UNKNOWN;
     private final LinearLayout list;
     private final Button closeButton;
 
@@ -96,6 +99,10 @@ final class HistoryPanel extends LinearLayout {
         );
     }
 
+    void setPresenceLookup(Function<String, NotePresence> lookup) {
+        presenceLookup = lookup;
+    }
+
     void render(List<ClipHistoryEntry> entries) {
         list.removeAllViews();
         if (entries == null || entries.isEmpty()) {
@@ -142,7 +149,8 @@ final class HistoryPanel extends LinearLayout {
     }
 
     private LinearLayout createEntryCard(ClipHistoryEntry entry) {
-        String noteOpenUri = entry.openUri();
+        NotePresence presence = presenceLookup.apply(entry.id());
+        String noteOpenUri = presence.canOpenNote() ? entry.openUri() : null;
         LinearLayout card = new LinearLayout(getContext());
         card.setOrientation(VERTICAL);
         card.setPadding(dp(15), dp(14), dp(15), dp(14));
@@ -150,7 +158,7 @@ final class HistoryPanel extends LinearLayout {
 
         LinearLayout meta = new LinearLayout(getContext());
         meta.setGravity(Gravity.CENTER_VERTICAL);
-        TextView status = statusChip(entry);
+        TextView status = statusChip(entry, presence);
         meta.addView(
                 status,
                 new LayoutParams(
@@ -195,10 +203,11 @@ final class HistoryPanel extends LinearLayout {
         card.addView(title, titleParams);
 
         TextView url = new TextView(getContext());
-        url.setText(displayUrl(entry));
+        url.setText(HistoryCardModel.host(displayUrl(entry)));
+        url.setTooltipText(displayUrl(entry));
         url.setTextColor(getContext().getColor(R.color.clipper_text_muted));
         url.setTextSize(13);
-        url.setMaxLines(2);
+        url.setMaxLines(1);
         url.setEllipsize(TextUtils.TruncateAt.END);
         LayoutParams urlParams = new LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -209,37 +218,34 @@ final class HistoryPanel extends LinearLayout {
 
         if (entry.isSent() && entry.noteLabel() != null && !entry.noteLabel().isBlank()) {
             TextView note = new TextView(getContext());
-            note.setText(getContext().getString(
-                    R.string.history_note_target_value,
-                    entry.noteLabel()
-            ));
-            note.setTextColor(getContext().getColor(R.color.clipper_success));
+            note.setText(entry.noteLabel());
             note.setTextSize(13);
             note.setMaxLines(2);
             note.setEllipsize(TextUtils.TruncateAt.END);
+            // Colour carries the vault state; the strike-through keeps a
+            // missing note distinguishable without relying on colour alone.
+            switch (presence) {
+                case PRESENT:
+                    note.setTextColor(getContext().getColor(R.color.clipper_success));
+                    break;
+                case MISSING:
+                    note.setTextColor(getContext().getColor(R.color.clipper_error));
+                    note.setPaintFlags(note.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+                    note.setContentDescription(getContext().getString(
+                            R.string.history_note_missing,
+                            entry.noteLabel()
+                    ));
+                    break;
+                default:
+                    note.setTextColor(getContext().getColor(R.color.clipper_text_muted));
+                    break;
+            }
             LayoutParams noteParams = new LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
             );
-            noteParams.topMargin = dp(9);
+            noteParams.topMargin = dp(8);
             card.addView(note, noteParams);
-        }
-
-        if (entry.isSent() && !entry.isSaved()) {
-            TextView noteAvailability = new TextView(getContext());
-            noteAvailability.setText(noteOpenUri == null
-                    ? R.string.history_note_awaiting_confirmation
-                    : R.string.history_note_pending_confirmation);
-            noteAvailability.setTextColor(
-                    getContext().getColor(R.color.clipper_text_muted)
-            );
-            noteAvailability.setTextSize(12);
-            LayoutParams noteAvailabilityParams = new LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-            );
-            noteAvailabilityParams.topMargin = dp(6);
-            card.addView(noteAvailability, noteAvailabilityParams);
         }
 
         LinearLayout actions = new LinearLayout(getContext());
@@ -270,34 +276,37 @@ final class HistoryPanel extends LinearLayout {
         return card;
     }
 
-    private TextView statusChip(ClipHistoryEntry entry) {
+    private TextView statusChip(ClipHistoryEntry entry, NotePresence presence) {
         TextView chip = new TextView(getContext());
         chip.setTextSize(12);
         chip.setTypeface(Typeface.DEFAULT_BOLD);
         chip.setPadding(dp(9), dp(5), dp(9), dp(5));
-        if (entry.isSaved()) {
-            chip.setText(R.string.history_status_saved);
-            chip.setTextColor(getContext().getColor(R.color.clipper_success));
-            chip.setBackgroundResource(R.drawable.bg_chip_saved);
-        } else if (UnconfirmedClipNotice.isUnconfirmed(
-                entry,
-                System.currentTimeMillis()
-        )) {
-            chip.setText(R.string.history_status_unconfirmed);
-            chip.setTextColor(getContext().getColor(R.color.clipper_error));
-            chip.setBackgroundResource(R.drawable.bg_chip_opened);
-        } else if (entry.isSent()) {
-            chip.setText(R.string.history_status_sent);
-            chip.setTextColor(getContext().getColor(R.color.clipper_sent));
-            chip.setBackgroundResource(R.drawable.bg_chip_sent);
-        } else if (entry.origin() == Origin.SHARE) {
-            chip.setText(R.string.history_status_shared);
-            chip.setTextColor(getContext().getColor(R.color.clipper_shared));
-            chip.setBackgroundResource(R.drawable.bg_chip_shared);
-        } else {
-            chip.setText(R.string.history_status_opened);
-            chip.setTextColor(getContext().getColor(R.color.clipper_text_muted));
-            chip.setBackgroundResource(R.drawable.bg_chip_opened);
+        switch (HistoryCardModel.chip(entry, presence, System.currentTimeMillis())) {
+            case SAVED:
+                chip.setText(R.string.history_status_saved);
+                chip.setTextColor(getContext().getColor(R.color.clipper_success));
+                chip.setBackgroundResource(R.drawable.bg_chip_saved);
+                break;
+            case NOT_CONFIRMED:
+                chip.setText(R.string.history_status_unconfirmed);
+                chip.setTextColor(getContext().getColor(R.color.clipper_error));
+                chip.setBackgroundResource(R.drawable.bg_chip_opened);
+                break;
+            case SENT:
+                chip.setText(R.string.history_status_sent);
+                chip.setTextColor(getContext().getColor(R.color.clipper_sent));
+                chip.setBackgroundResource(R.drawable.bg_chip_sent);
+                break;
+            case SHARED:
+                chip.setText(R.string.history_status_shared);
+                chip.setTextColor(getContext().getColor(R.color.clipper_shared));
+                chip.setBackgroundResource(R.drawable.bg_chip_shared);
+                break;
+            default:
+                chip.setText(R.string.history_status_opened);
+                chip.setTextColor(getContext().getColor(R.color.clipper_text_muted));
+                chip.setBackgroundResource(R.drawable.bg_chip_opened);
+                break;
         }
         return chip;
     }

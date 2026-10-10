@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.provider.DocumentsContract;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -27,6 +28,8 @@ import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import org.mozilla.geckoview.AllowOrDeny;
@@ -104,6 +107,12 @@ public final class MainActivity extends ComponentActivity implements
     private boolean handoffPending;
     private String pendingHandoffHistoryEntryId;
     private String lastHandoffKey;
+    private NotePresenceTracker notePresence;
+    private final ActivityResultLauncher<Uri> vaultFolderPicker =
+            registerForActivityResult(
+                    new ActivityResultContracts.OpenDocumentTree(),
+                    this::onVaultFolderPicked
+            );
     private final UnconfirmedClipNotice unconfirmedClipNotice =
             new UnconfirmedClipNotice();
     private final Handler unconfirmedHandler = new Handler(Looper.getMainLooper());
@@ -132,6 +141,7 @@ public final class MainActivity extends ComponentActivity implements
         );
         runtime = ((ClipperApplication) getApplication()).getRuntime();
         historyRepository = ClipHistoryRepositories.create(this);
+        notePresence = new NotePresenceTracker(this);
         if (savedInstanceState != null) {
             currentHistoryEntryId = savedInstanceState.getString(
                     STATE_HISTORY_ENTRY_ID
@@ -221,7 +231,7 @@ public final class MainActivity extends ComponentActivity implements
             pendingHandoffHistoryEntryId = null;
         }
         if (historyPanel.getVisibility() == View.VISIBLE) {
-            historyPanel.render(historyRepository.entries());
+            renderHistory();
         }
         checkUnconfirmedClip();
         maybeAutoOpenClipper();
@@ -322,6 +332,7 @@ public final class MainActivity extends ComponentActivity implements
                 confirmDeleteHistoryEntry(entry);
             }
         });
+        historyPanel.setPresenceLookup(notePresence::presence);
         historyPanel.setVisibility(View.GONE);
         browserFrame.addView(
                 historyPanel,
@@ -335,6 +346,7 @@ public final class MainActivity extends ComponentActivity implements
                 this,
                 BuildConfig.VERSION_NAME,
                 AppSettings.themeMode(this),
+                vaultFolderLabel(AppSettings.vaultFolderUri(this)),
                 new SettingsPanel.Listener() {
                     @Override
                     public void onClose() {
@@ -345,6 +357,19 @@ public final class MainActivity extends ComponentActivity implements
                     public void onThemeSelected(AppSettings.ThemeMode mode) {
                         AppSettings.setThemeMode(MainActivity.this, mode);
                         recreate();
+                    }
+
+                    @Override
+                    public void onChooseVaultFolder() {
+                        vaultFolderPicker.launch(null);
+                    }
+
+                    @Override
+                    public void onClearVaultFolder() {
+                        releaseVaultFolder();
+                        AppSettings.setVaultFolderUri(MainActivity.this, null);
+                        settingsPanel.setVaultFolderLabel(null);
+                        renderHistory();
                     }
                 }
         );
@@ -1483,7 +1508,7 @@ public final class MainActivity extends ComponentActivity implements
 
     private void showHistory() {
         selectWebsiteSurface();
-        historyPanel.render(historyRepository.entries());
+        renderHistory();
         pageView.setImportantForAccessibility(
                 View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         );
@@ -1560,7 +1585,7 @@ public final class MainActivity extends ComponentActivity implements
                         (dialog, which) -> {
                             historyRepository.clear();
                             currentHistoryEntryId = null;
-                            historyPanel.render(historyRepository.entries());
+                            renderHistory();
                         }
                 )
                 .show();
@@ -1578,10 +1603,69 @@ public final class MainActivity extends ComponentActivity implements
                                     && entry.id().equals(currentHistoryEntryId)) {
                                 currentHistoryEntryId = null;
                             }
-                            historyPanel.render(historyRepository.entries());
+                            renderHistory();
                         }
                 )
                 .show();
+    }
+
+    private void renderHistory() {
+        List<ClipHistoryEntry> entries = historyRepository.entries();
+        historyPanel.render(entries);
+        notePresence.refresh(entries, () -> {
+            if (historyPanel.getVisibility() == View.VISIBLE) {
+                historyPanel.render(historyRepository.entries());
+            }
+        });
+    }
+
+    private void onVaultFolderPicked(Uri uri) {
+        if (uri == null) {
+            return;
+        }
+        try {
+            getContentResolver().takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+            );
+        } catch (SecurityException error) {
+            Log.w(TAG, "Could not keep access to the vault folder", error);
+            Toast.makeText(this, R.string.settings_vault_none, Toast.LENGTH_LONG).show();
+            return;
+        }
+        releaseVaultFolder();
+        AppSettings.setVaultFolderUri(this, uri.toString());
+        settingsPanel.setVaultFolderLabel(vaultFolderLabel(uri.toString()));
+        renderHistory();
+    }
+
+    private void releaseVaultFolder() {
+        String previous = AppSettings.vaultFolderUri(this);
+        if (previous == null) {
+            return;
+        }
+        try {
+            getContentResolver().releasePersistableUriPermission(
+                    Uri.parse(previous),
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+            );
+        } catch (SecurityException ignored) {
+            // Already gone.
+        }
+    }
+
+    private static String vaultFolderLabel(String treeUri) {
+        if (treeUri == null) {
+            return null;
+        }
+        try {
+            String id = DocumentsContract.getTreeDocumentId(Uri.parse(treeUri));
+            int colon = id.indexOf(':');
+            String path = colon >= 0 ? id.substring(colon + 1) : id;
+            return path.isEmpty() ? id : path;
+        } catch (RuntimeException error) {
+            return null;
+        }
     }
 
     /**
@@ -1596,7 +1680,17 @@ public final class MainActivity extends ComponentActivity implements
         if (entry != null) {
             Log.w(TAG, "Obsidian never confirmed clip " + entry.id()
                     + " sent at " + entry.sentAt());
-            showUnconfirmedClipDialog(entry);
+            // The callback can get lost even though the note was written, so
+            // only ask the user to clip again when the note really isn't there.
+            notePresence.check(entry, presence -> {
+                if (presence == NotePresence.PRESENT) {
+                    Log.i(TAG, "Clip " + entry.id()
+                            + " has no confirmation but its note exists");
+                    renderHistory();
+                } else {
+                    showUnconfirmedClipDialog(entry);
+                }
+            });
             return;
         }
         for (ClipHistoryEntry candidate : entries) {
@@ -1625,7 +1719,7 @@ public final class MainActivity extends ComponentActivity implements
                 .setNegativeButton(R.string.unconfirmed_dismiss, null)
                 .show();
         if (historyPanel.getVisibility() == View.VISIBLE) {
-            historyPanel.render(historyRepository.entries());
+            renderHistory();
         }
     }
 

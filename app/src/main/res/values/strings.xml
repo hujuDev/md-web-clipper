@@ -41,9 +41,6 @@
     <string name="unconfirmed_clip_again">Clip again</string>
     <string name="unconfirmed_dismiss">Dismiss</string>
     <string name="history_status_saved">Saved in Obsidian</string>
-    <string name="history_note_target_value">Note target · %1$s</string>
-    <string name="history_note_pending_confirmation">Open note uses the requested filename until Obsidian confirms the exact saved file.</string>
-    <string name="history_note_awaiting_confirmation">Open note becomes available when Obsidian returns the exact file.</string>
     <string name="history_clear_title">Clear clip history?</string>
     <string name="history_clear_message">This removes the app’s local history only. It does not delete any Obsidian notes.</string>
     <string name="history_clear_confirm">Clear history</string>
@@ -52,6 +49,13 @@
     <string name="history_delete_confirm">Delete entry</string>
     <string name="settings_title">Settings</string>
     <string name="settings_appearance">Appearance</string>
+    <string name="settings_vault_section">Obsidian vault</string>
+    <string name="settings_vault_title">Vault folder</string>
+    <string name="settings_vault_summary">Optional. Choose your vault folder itself (the one that contains .obsidian) so the history can tell whether each clipped note still exists, for example after you rename or delete it in Obsidian. The app only reads file names.</string>
+    <string name="settings_vault_none">No folder selected</string>
+    <string name="settings_vault_choose">Choose folder</string>
+    <string name="settings_vault_clear">Remove access</string>
+    <string name="history_note_missing">%1$s (not found in vault)</string>
     <string name="settings_theme_title">Theme</string>
     <string name="settings_theme_summary">Choose how Markdown Clipper looks. System default follows your phone automatically.</string>
     <string name="settings_theme_system">System default</string>

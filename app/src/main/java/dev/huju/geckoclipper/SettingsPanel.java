@@ -22,6 +22,10 @@ final class SettingsPanel extends LinearLayout {
         void onClose();
 
         void onThemeSelected(AppSettings.ThemeMode mode);
+
+        void onChooseVaultFolder();
+
+        void onClearVaultFolder();
     }
 
     private final Listener listener;
@@ -31,15 +35,18 @@ final class SettingsPanel extends LinearLayout {
     private final Button closeButton;
     private final LinearLayout content;
     private AppSettings.ThemeMode themeMode;
+    private String vaultFolderLabel;
     private boolean showingAbout;
 
     SettingsPanel(
             Context context,
             String versionName,
             AppSettings.ThemeMode themeMode,
+            String vaultFolderLabel,
             Listener listener
     ) {
         super(context);
+        this.vaultFolderLabel = vaultFolderLabel;
         this.versionName = versionName;
         this.themeMode = themeMode;
         this.listener = listener;
@@ -105,8 +112,58 @@ final class SettingsPanel extends LinearLayout {
         content.removeAllViews();
         content.addView(sectionTitle(R.string.settings_appearance));
         content.addView(createThemeCard(), cardLayoutParams());
+        content.addView(sectionTitle(R.string.settings_vault_section));
+        content.addView(createVaultCard(), cardLayoutParams());
         content.addView(sectionTitle(R.string.settings_about_section));
         content.addView(createAboutCard(), cardLayoutParams());
+    }
+
+    /** Updates the shown vault folder; null means none is granted. */
+    void setVaultFolderLabel(String label) {
+        vaultFolderLabel = label;
+        if (!showingAbout) {
+            showSettings();
+        }
+    }
+
+    private LinearLayout createVaultCard() {
+        LinearLayout card = card();
+        card.addView(bodyTitle(R.string.settings_vault_title));
+
+        TextView summary = bodyText(R.string.settings_vault_summary);
+        LayoutParams summaryParams = wrapContent();
+        summaryParams.topMargin = dp(4);
+        card.addView(summary, summaryParams);
+
+        TextView current = bodyText(vaultFolderLabel != null
+                ? vaultFolderLabel
+                : getContext().getString(R.string.settings_vault_none));
+        current.setTextColor(getContext().getColor(R.color.clipper_text));
+        LayoutParams currentParams = wrapContent();
+        currentParams.topMargin = dp(10);
+        card.addView(current, currentParams);
+
+        LinearLayout actions = new LinearLayout(getContext());
+        Button choose = secondaryButton(
+                getContext(),
+                getContext().getString(R.string.settings_vault_choose)
+        );
+        choose.setOnClickListener(view -> listener.onChooseVaultFolder());
+        actions.addView(choose, new LayoutParams(0, dp(48), 1));
+        if (vaultFolderLabel != null) {
+            Button clear = secondaryButton(
+                    getContext(),
+                    getContext().getString(R.string.settings_vault_clear)
+            );
+            clear.setOnClickListener(view -> listener.onClearVaultFolder());
+            LayoutParams clearParams = new LayoutParams(0, dp(48), 1);
+            clearParams.setMarginStart(dp(8));
+            actions.addView(clear, clearParams);
+        }
+        LayoutParams actionsParams = wrapContent();
+        actionsParams.topMargin = dp(12);
+        card.addView(actions, actionsParams);
+        return card;
     }
 
     void showAbout() {
