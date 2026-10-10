@@ -8,6 +8,8 @@ import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -102,6 +104,10 @@ public final class MainActivity extends ComponentActivity implements
     private boolean handoffPending;
     private String pendingHandoffHistoryEntryId;
     private String lastHandoffKey;
+    private final UnconfirmedClipNotice unconfirmedClipNotice =
+            new UnconfirmedClipNotice();
+    private final Handler unconfirmedHandler = new Handler(Looper.getMainLooper());
+    private final Runnable unconfirmedCheck = this::checkUnconfirmedClip;
     private Surface selectedSurface = Surface.WEBSITE;
     private long documentRevision;
     private long refreshGeneration = -1;
@@ -217,7 +223,14 @@ public final class MainActivity extends ComponentActivity implements
         if (historyPanel.getVisibility() == View.VISIBLE) {
             historyPanel.render(historyRepository.entries());
         }
+        checkUnconfirmedClip();
         maybeAutoOpenClipper();
+    }
+
+    @Override
+    protected void onPause() {
+        unconfirmedHandler.removeCallbacks(unconfirmedCheck);
+        super.onPause();
     }
 
     @Override
@@ -1569,6 +1582,51 @@ public final class MainActivity extends ComponentActivity implements
                         }
                 )
                 .show();
+    }
+
+    /**
+     * Offers to clip again when Obsidian never confirmed the last save. If the
+     * callback may still be on its way, re-checks once the timeout elapses.
+     */
+    private void checkUnconfirmedClip() {
+        unconfirmedHandler.removeCallbacks(unconfirmedCheck);
+        long now = System.currentTimeMillis();
+        List<ClipHistoryEntry> entries = historyRepository.entries();
+        ClipHistoryEntry entry = unconfirmedClipNotice.takeUnconfirmed(entries, now);
+        if (entry != null) {
+            Log.w(TAG, "Obsidian never confirmed clip " + entry.id()
+                    + " sent at " + entry.sentAt());
+            showUnconfirmedClipDialog(entry);
+            return;
+        }
+        for (ClipHistoryEntry candidate : entries) {
+            if (candidate.isSent()) {
+                long wait = UnconfirmedClipNotice.millisUntilTimeout(candidate, now);
+                if (wait >= 0) {
+                    unconfirmedHandler.postDelayed(unconfirmedCheck, wait + 100);
+                }
+                break;
+            }
+        }
+    }
+
+    private void showUnconfirmedClipDialog(ClipHistoryEntry entry) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        String label = entry.title() != null ? entry.title() : entry.resolvedUrl();
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.unconfirmed_title)
+                .setMessage(getString(R.string.unconfirmed_message, label))
+                .setPositiveButton(
+                        R.string.unconfirmed_clip_again,
+                        (dialog, which) -> openHistoryPage(entry)
+                )
+                .setNegativeButton(R.string.unconfirmed_dismiss, null)
+                .show();
+        if (historyPanel.getVisibility() == View.VISIBLE) {
+            historyPanel.render(historyRepository.entries());
+        }
     }
 
     private void openHistoryPage(ClipHistoryEntry entry) {

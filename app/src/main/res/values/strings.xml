@@ -35,6 +35,11 @@
     <string name="history_status_shared">Shared with app</string>
     <string name="history_status_opened">Opened in app</string>
     <string name="history_status_sent">Sent to Obsidian</string>
+    <string name="history_status_unconfirmed">Not confirmed</string>
+    <string name="unconfirmed_title">Clip may not have saved</string>
+    <string name="unconfirmed_message">Obsidian never confirmed that “%1$s” was saved. Check your vault, or clip the page again.</string>
+    <string name="unconfirmed_clip_again">Clip again</string>
+    <string name="unconfirmed_dismiss">Dismiss</string>
     <string name="history_status_saved">Saved in Obsidian</string>
     <string name="history_note_target_value">Note target · %1$s</string>
     <string name="history_note_pending_confirmation">Open note uses the requested filename until Obsidian confirms the exact saved file.</string>

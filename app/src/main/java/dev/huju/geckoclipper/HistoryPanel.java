@@ -279,6 +279,13 @@ final class HistoryPanel extends LinearLayout {
             chip.setText(R.string.history_status_saved);
             chip.setTextColor(getContext().getColor(R.color.clipper_success));
             chip.setBackgroundResource(R.drawable.bg_chip_saved);
+        } else if (UnconfirmedClipNotice.isUnconfirmed(
+                entry,
+                System.currentTimeMillis()
+        )) {
+            chip.setText(R.string.history_status_unconfirmed);
+            chip.setTextColor(getContext().getColor(R.color.clipper_error));
+            chip.setBackgroundResource(R.drawable.bg_chip_opened);
         } else if (entry.isSent()) {
             chip.setText(R.string.history_status_sent);
             chip.setTextColor(getContext().getColor(R.color.clipper_sent));
