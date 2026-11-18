@@ -26,6 +26,8 @@ final class SettingsPanel extends LinearLayout {
         void onChooseVaultFolder();
 
         void onClearVaultFolder();
+
+        void onOpenClipperSettings();
     }
 
     private final Listener listener;
@@ -110,6 +112,8 @@ final class SettingsPanel extends LinearLayout {
         headerTitle.setText(R.string.settings_title);
         backButton.setVisibility(View.INVISIBLE);
         content.removeAllViews();
+        content.addView(sectionTitle(R.string.settings_clipper_section));
+        content.addView(createClipperCard(), cardLayoutParams());
         content.addView(sectionTitle(R.string.settings_appearance));
         content.addView(createThemeCard(), cardLayoutParams());
         content.addView(sectionTitle(R.string.settings_vault_section));
@@ -124,6 +128,29 @@ final class SettingsPanel extends LinearLayout {
         if (!showingAbout) {
             showSettings();
         }
+    }
+
+    private LinearLayout createClipperCard() {
+        LinearLayout card = card();
+        card.addView(bodyTitle(R.string.settings_clipper_title));
+
+        TextView summary = bodyText(R.string.settings_clipper_summary);
+        LayoutParams summaryParams = wrapContent();
+        summaryParams.topMargin = dp(4);
+        card.addView(summary, summaryParams);
+
+        Button open = secondaryButton(
+                getContext(),
+                getContext().getString(R.string.settings_clipper_open)
+        );
+        open.setOnClickListener(view -> listener.onOpenClipperSettings());
+        LayoutParams openParams = new LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(48)
+        );
+        openParams.topMargin = dp(12);
+        card.addView(open, openParams);
+        return card;
     }
 
     private LinearLayout createVaultCard() {

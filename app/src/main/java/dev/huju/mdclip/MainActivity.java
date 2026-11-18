@@ -373,6 +373,11 @@ public final class MainActivity extends ComponentActivity implements
                         settingsPanel.setVaultFolderLabel(null);
                         renderHistory();
                     }
+
+                    @Override
+                    public void onOpenClipperSettings() {
+                        openClipperSettings();
+                    }
                 }
         );
         settingsPanel.setVisibility(View.GONE);
@@ -1794,7 +1799,28 @@ public final class MainActivity extends ComponentActivity implements
 
     @Override
     public void onOpenOptionsPage(WebExtension source) {
-        setStatus("Opening clipper settings…", R.color.clipper_text_muted);
+        // The clipper popup's settings button calls runtime.openOptionsPage().
+        // GeckoView leaves showing the page to the app.
+        openClipperSettings();
+    }
+
+    /** Shows the bundled clipper's own settings page (templates, properties). */
+    private void openClipperSettings() {
+        String optionsUrl = clipperExtension != null
+                ? clipperExtension.metaData.optionsPageUrl
+                : null;
+        if (optionsUrl == null) {
+            Toast.makeText(
+                    this,
+                    R.string.clipper_settings_unavailable,
+                    Toast.LENGTH_LONG
+            ).show();
+            return;
+        }
+        hideSettings();
+        GeckoSession session = createDetachedSession(currentClipContext());
+        showSessionInPopup(session);
+        session.loadUri(optionsUrl);
     }
 
     @Override

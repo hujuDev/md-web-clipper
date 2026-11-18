@@ -72,4 +72,9 @@
     <string name="about_version">Version %1$s</string>
     <string name="about_description">A standalone Android bridge for sharing web pages to the Obsidian Web Clipper and saving them as Markdown.</string>
     <string name="about_privacy">Clip history stays in this app. Native history stores URLs, titles, and note targets, never clipped page content.</string>
+    <string name="settings_clipper_section">Clipper</string>
+    <string name="settings_clipper_title">Templates and clipper settings</string>
+    <string name="settings_clipper_summary">Edit templates, properties, the vault name and other options of the built-in Web Clipper.</string>
+    <string name="settings_clipper_open">Open clipper settings</string>
+    <string name="clipper_settings_unavailable">The clipper is still starting. Try again in a moment.</string>
 </resources>
