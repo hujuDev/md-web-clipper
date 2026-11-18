@@ -77,4 +77,6 @@
     <string name="settings_clipper_summary">Edit templates, properties, the vault name and other options of the built-in Web Clipper.</string>
     <string name="settings_clipper_open">Open clipper settings</string>
     <string name="clipper_settings_unavailable">The clipper is still starting. Try again in a moment.</string>
+    <string name="download_saved">File saved</string>
+    <string name="download_failed">Could not save the file</string>
 </resources>

@@ -41,6 +41,11 @@ import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.WebExtension;
 
+import org.mozilla.geckoview.WebResponse;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -48,6 +53,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.Consumer;
 
 public final class MainActivity extends ComponentActivity implements
         WebExtension.ActionDelegate,
@@ -115,6 +121,26 @@ public final class MainActivity extends ComponentActivity implements
                     new ActivityResultContracts.OpenDocumentTree(),
                     this::onVaultFolderPicked
             );
+    /** Largest download the app keeps in memory before asking where to save it. */
+    private static final int MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024;
+    private WebPrompts webPrompts;
+    private Consumer<Uri[]> pendingFilePick;
+    private byte[] pendingDownload;
+    private final ActivityResultLauncher<String[]> singleFilePicker =
+            registerForActivityResult(
+                    new ActivityResultContracts.OpenDocument(),
+                    uri -> deliverFilePick(uri == null ? null : new Uri[] {uri})
+            );
+    private final ActivityResultLauncher<String[]> multipleFilePicker =
+            registerForActivityResult(
+                    new ActivityResultContracts.OpenMultipleDocuments(),
+                    uris -> deliverFilePick(uris == null ? null : uris.toArray(new Uri[0]))
+            );
+    private final ActivityResultLauncher<String> downloadSaver =
+            registerForActivityResult(
+                    new ActivityResultContracts.CreateDocument("*/*"),
+                    this::writePendingDownload
+            );
     private final UnconfirmedClipNotice unconfirmedClipNotice =
             new UnconfirmedClipNotice();
     private final Handler unconfirmedHandler = new Handler(Looper.getMainLooper());
@@ -142,6 +168,7 @@ public final class MainActivity extends ComponentActivity implements
                 }
         );
         runtime = ((ClipperApplication) getApplication()).getRuntime();
+        webPrompts = new WebPrompts(this, this::pickFiles);
         historyRepository = ClipHistoryRepositories.create(this);
         notePresence = new NotePresenceTracker(this, historyRepository);
         if (savedInstanceState != null) {
@@ -627,7 +654,13 @@ public final class MainActivity extends ComponentActivity implements
         if (clipContext != null) {
             sessionClipContexts.put(session, clipContext);
         }
+        session.setPromptDelegate(webPrompts);
         session.setContentDelegate(new GeckoSession.ContentDelegate() {
+            @Override
+            public void onExternalResponse(GeckoSession source, WebResponse response) {
+                saveDownload(response);
+            }
+
             @Override
             public void onCloseRequest(GeckoSession source) {
                 if (!isPrimaryPage) {
@@ -1795,6 +1828,122 @@ public final class MainActivity extends ComponentActivity implements
         GeckoSession session = createDetachedSession(clipContext);
         showSessionInPopup(session);
         return GeckoResult.fromValue(session);
+    }
+
+    private void pickFiles(String[] mimeTypes, boolean multiple, Consumer<Uri[]> onResult) {
+        if (pendingFilePick != null) {
+            pendingFilePick.accept(null);
+        }
+        pendingFilePick = onResult;
+        try {
+            if (multiple) {
+                multipleFilePicker.launch(mimeTypes);
+            } else {
+                singleFilePicker.launch(mimeTypes);
+            }
+        } catch (ActivityNotFoundException error) {
+            Log.w(TAG, "No document picker available", error);
+            deliverFilePick(null);
+        }
+    }
+
+    private void deliverFilePick(Uri[] uris) {
+        Consumer<Uri[]> callback = pendingFilePick;
+        pendingFilePick = null;
+        if (callback != null) {
+            callback.accept(uris);
+        }
+    }
+
+    /**
+     * Saves a download (for example the clipper's settings export) to a file
+     * the user picks. Pages create these with a download link to a blob URL.
+     */
+    private void saveDownload(WebResponse response) {
+        String fileName = FileTypes.downloadFileName(
+                header(response, "Content-Disposition")
+        );
+        String contentType = header(response, "Content-Type");
+        if (FileTypes.DEFAULT_DOWNLOAD_NAME.equals(fileName)
+                && contentType != null
+                && contentType.toLowerCase(Locale.ROOT).contains("json")) {
+            fileName = FileTypes.DEFAULT_DOWNLOAD_NAME + ".json";
+        }
+        String saveName = fileName;
+        InputStream body = response.body;
+        if (body == null) {
+            Toast.makeText(this, R.string.download_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
+        new Thread(() -> {
+            byte[] bytes;
+            try (InputStream in = body) {
+                bytes = readLimited(in, MAX_DOWNLOAD_BYTES);
+            } catch (IOException error) {
+                Log.w(TAG, "Reading download failed", error);
+                bytes = null;
+            }
+            byte[] downloaded = bytes;
+            runOnUiThread(() -> {
+                if (destroying) {
+                    return;
+                }
+                if (downloaded == null) {
+                    Toast.makeText(this, R.string.download_failed, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                pendingDownload = downloaded;
+                try {
+                    downloadSaver.launch(saveName);
+                } catch (ActivityNotFoundException error) {
+                    pendingDownload = null;
+                    Toast.makeText(this, R.string.download_failed, Toast.LENGTH_LONG).show();
+                }
+            });
+        }, "download-reader").start();
+    }
+
+    private static String header(WebResponse response, String name) {
+        if (response.headers == null) {
+            return null;
+        }
+        for (Map.Entry<String, String> entry : response.headers.entrySet()) {
+            if (name.equalsIgnoreCase(entry.getKey())) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    private static byte[] readLimited(InputStream in, int limit) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[16 * 1024];
+        int read;
+        while ((read = in.read(buffer)) != -1) {
+            if (out.size() + read > limit) {
+                throw new IOException("Download is larger than " + limit + " bytes");
+            }
+            out.write(buffer, 0, read);
+        }
+        return out.toByteArray();
+    }
+
+    private void writePendingDownload(Uri target) {
+        byte[] bytes = pendingDownload;
+        pendingDownload = null;
+        if (target == null || bytes == null) {
+            return;
+        }
+        try (OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
+            if (out == null) {
+                throw new IOException("No output stream for " + target);
+            }
+            out.write(bytes);
+            Toast.makeText(this, R.string.download_saved, Toast.LENGTH_SHORT).show();
+        } catch (IOException | SecurityException error) {
+            Log.w(TAG, "Saving download failed", error);
+            Toast.makeText(this, R.string.download_failed, Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override
