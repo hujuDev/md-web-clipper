@@ -5,8 +5,10 @@ import java.util.List;
 /** Read-only view of the files in the user's Obsidian vaults. */
 interface VaultFiles {
     /**
-     * @return true or false when the vault is reachable, or null when it can't
-     *         be checked (no folder granted, access revoked, vault not found)
+     * @return the file's last-modified time in epoch millis (0 when the
+     *         provider doesn't report one), -1 when the vault is reachable but
+     *         has no such file, or null when it can't be checked (no folder
+     *         granted, access revoked, vault not found)
      */
-    Boolean exists(String vaultName, List<String> relativePath);
+    Long lastModified(String vaultName, List<String> relativePath);
 }

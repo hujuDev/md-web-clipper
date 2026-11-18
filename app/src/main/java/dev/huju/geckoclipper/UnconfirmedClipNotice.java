@@ -9,7 +9,9 @@ import java.util.Set;
  * Obsidian's x-success callback, so the user can clip again.
  */
 final class UnconfirmedClipNotice {
-    static final long CONFIRMATION_TIMEOUT_MILLIS = 10_000;
+    // Same window the vault check allows Obsidian to write the note in.
+    static final long CONFIRMATION_TIMEOUT_MILLIS =
+            NotePresenceResolver.CONFIRMATION_GRACE_MILLIS;
     static final long MAX_NOTICE_AGE_MILLIS = 10 * 60_000;
 
     private final Set<String> reported = new HashSet<>();

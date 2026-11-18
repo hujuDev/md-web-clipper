@@ -206,6 +206,31 @@ public final class ClipHistoryRepositoryTest {
     }
 
     @Test
+    public void vaultConfirmedSaveRecordsTheFilesTimeNotTheCheckTime() {
+        ClipHistoryRepository repository = repository(
+                new MemoryStorage(),
+                new FakeClock(1_000),
+                new SequentialIds(),
+                100
+        );
+        String id = repository.recordReceived(Origin.SHARE, "https://example.com");
+        assertTrue(repository.markSent(id, ObsidianNoteTarget.parseSaveUri(
+                "obsidian://new?vault=Notes&file=Article"
+        )));
+        ObsidianNoteTarget actual = ObsidianNoteTarget.parseOpenUri(
+                "obsidian://open?vault=Notes&file=Article%201"
+        );
+
+        assertTrue(repository.markSaved(id, actual, 5_000));
+
+        ClipHistoryEntry saved = repository.entries().get(0);
+        assertEquals(Long.valueOf(5_000), saved.savedAt());
+        assertEquals(actual.openUri(), saved.openUri());
+        assertFalse(repository.markSaved(id, actual, 9_000));
+        assertEquals(Long.valueOf(5_000), repository.entries().get(0).savedAt());
+    }
+
+    @Test
     public void lifecycleTimestampsClampAcrossWallClockRollback() {
         MemoryStorage storage = new MemoryStorage();
         ClipHistoryRepository repository = repository(

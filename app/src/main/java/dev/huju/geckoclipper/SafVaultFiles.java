@@ -23,7 +23,7 @@ final class SafVaultFiles implements VaultFiles {
     }
 
     @Override
-    public Boolean exists(String vaultName, List<String> relativePath) {
+    public Long lastModified(String vaultName, List<String> relativePath) {
         if (treeUri == null) {
             return null;
         }
@@ -39,13 +39,30 @@ final class SafVaultFiles implements VaultFiles {
             for (String segment : relativePath) {
                 current = child(current, segment);
                 if (current == null) {
-                    return false;
+                    return -1L;
                 }
             }
-            return true;
+            return modifiedAt(current);
         } catch (RuntimeException error) {
             // Revoked grant, provider gone, or a malformed stored URI.
             return null;
+        }
+    }
+
+    /** Last-modified time, or 0 when the provider doesn't report one. */
+    private long modifiedAt(String documentId) {
+        Uri document = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId);
+        try (Cursor cursor = resolver.query(
+                document,
+                new String[] {DocumentsContract.Document.COLUMN_LAST_MODIFIED},
+                null,
+                null,
+                null
+        )) {
+            if (cursor == null || !cursor.moveToFirst() || cursor.isNull(0)) {
+                return 0;
+            }
+            return Math.max(0, cursor.getLong(0));
         }
     }
 

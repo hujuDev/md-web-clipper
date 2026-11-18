@@ -147,6 +147,23 @@ public final class ClipHistoryRepository {
             String id,
             ObsidianNoteTarget actualTarget
     ) {
+        return markSavedAt(id, actualTarget, null);
+    }
+
+    /** Like {@link #markSaved(String, ObsidianNoteTarget)} with a known save time. */
+    public synchronized boolean markSaved(
+            String id,
+            ObsidianNoteTarget actualTarget,
+            long savedAtMillis
+    ) {
+        return markSavedAt(id, actualTarget, savedAtMillis);
+    }
+
+    private boolean markSavedAt(
+            String id,
+            ObsidianNoteTarget actualTarget,
+            Long savedAtMillis
+    ) {
         Objects.requireNonNull(actualTarget, "actualTarget");
         if (!actualTarget.isActualOpenTarget()) {
             throw new IllegalArgumentException("markSaved needs an open target");
@@ -161,7 +178,7 @@ public final class ClipHistoryRepository {
         }
 
         replace(index, current.withSaved(
-                clock.nowMillis(),
+                savedAtMillis != null ? savedAtMillis : clock.nowMillis(),
                 actualTarget
         ));
         return true;

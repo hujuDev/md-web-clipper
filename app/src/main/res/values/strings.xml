@@ -3,6 +3,9 @@
     <string name="app_name">Markdown Clipper</string>
     <string name="share_target_label">Clip with Markdown Clipper</string>
     <string name="action_back">Back</string>
+    <string name="action_paste">Paste link</string>
+    <string name="paste_no_link">The clipboard has no web link</string>
+    <string name="address_invalid">Enter a web address like example.com</string>
     <string name="action_history">History</string>
     <string name="action_settings">Settings</string>
     <string name="action_show_clip">Show clip</string>
@@ -13,7 +16,7 @@
     <string name="action_clear">Clear</string>
     <string name="action_open_page">Open page</string>
     <string name="action_open_note">Open note</string>
-    <string name="address_hint">Paste or share a web URL</string>
+    <string name="address_hint">Enter or paste a web address</string>
     <string name="state_loading_title">Loading page</string>
     <string name="state_loading_message">Preparing a clean clipping view…</string>
     <string name="state_restoring_title">Restoring page</string>

@@ -135,6 +135,14 @@ public final class ObsidianNoteTarget {
         return new ObsidianNoteTarget(Kind.OPEN_FILE, vault, file, null);
     }
 
+    /** The open target for a note found in the vault; null if the name is unsafe. */
+    static ObsidianNoteTarget forOpenFile(String vault, String file) {
+        if (!isSafeOptional(vault) || !isSafeNonBlank(file)) {
+            return null;
+        }
+        return new ObsidianNoteTarget(Kind.OPEN_FILE, vault, file, null);
+    }
+
     /**
      * Adds an encoded x-success callback while preserving the save URI's
      * existing query parameters.

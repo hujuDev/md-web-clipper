@@ -3,6 +3,8 @@ package dev.huju.geckoclipper;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
@@ -141,7 +143,7 @@ public final class MainActivity extends ComponentActivity implements
         );
         runtime = ((ClipperApplication) getApplication()).getRuntime();
         historyRepository = ClipHistoryRepositories.create(this);
-        notePresence = new NotePresenceTracker(this);
+        notePresence = new NotePresenceTracker(this, historyRepository);
         if (savedInstanceState != null) {
             currentHistoryEntryId = savedInstanceState.getString(
                     STATE_HISTORY_ENTRY_ID
@@ -454,6 +456,13 @@ public final class MainActivity extends ComponentActivity implements
         addressParams.setMarginStart(dp(6));
         addressParams.setMarginEnd(dp(6));
         bottomToolbar.addView(addressInput, addressParams);
+
+        ImageButton pasteButton = toolbarButton(R.drawable.ic_paste, R.string.action_paste);
+        pasteButton.setOnClickListener(view -> pasteLinkFromClipboard());
+        bottomToolbar.addView(
+                pasteButton,
+                new LinearLayout.LayoutParams(dp(48), dp(48))
+        );
 
         historyButton = toolbarButton(R.drawable.ic_history, R.string.action_history);
         historyButton.setOnClickListener(view -> {
@@ -1124,12 +1133,10 @@ public final class MainActivity extends ComponentActivity implements
                 + "padding:22px;box-shadow:0 8px 30px #35286b12}"
                 + "strong{color:" + accentColor + "}</style>"
                 + "<main><div class=\"card\">"
-                + "<h1>Ready when you are</h1>"
-                + "<p>Share a link from any Android app and choose "
-                + "<strong>Clip with Markdown Clipper</strong>.</p>"
-                + "<p>The page opens in a persistent private profile, then the "
-                + "clipper prepares clean Markdown for Obsidian.</p>"
-                + "<p>You can also paste a URL into the toolbar and press Go on the keyboard.</p>"
+                + "<h1>Clip a web page</h1>"
+                + "<p>Share a link from any app and choose "
+                + "<strong>Clip with Markdown Clipper</strong>, "
+                + "or tap the paste button below.</p>"
                 + "</div></main>";
         loadPage(PageLoadRequest.preserve(
                 "data:text/html;charset=utf-8," + Uri.encode(html),
@@ -1143,12 +1150,30 @@ public final class MainActivity extends ComponentActivity implements
             Toast.makeText(this, R.string.address_hint, Toast.LENGTH_SHORT).show();
             return;
         }
-        String lower = raw.toLowerCase(Locale.ROOT);
-        String url = lower.startsWith("http://") || lower.startsWith("https://")
-                ? raw
-                : "https://" + raw;
+        String url = TypedUrl.normalize(raw);
+        if (url == null) {
+            Toast.makeText(this, R.string.address_invalid, Toast.LENGTH_SHORT).show();
+            return;
+        }
         setAddressText(url);
         loadPage(PageLoadRequest.recorded(url, false, Origin.TYPED));
+    }
+
+    /** Loads the link on the clipboard and opens the clipper, like a share would. */
+    private void pasteLinkFromClipboard() {
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        ClipData clip = clipboard != null ? clipboard.getPrimaryClip() : null;
+        CharSequence text = clip != null && clip.getItemCount() > 0
+                ? clip.getItemAt(0).coerceToText(this)
+                : null;
+        String url = TypedUrl.fromClipboard(text);
+        if (url == null) {
+            Toast.makeText(this, R.string.paste_no_link, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        addressInput.clearFocus();
+        setAddressText(url);
+        loadPage(PageLoadRequest.recorded(url, true, Origin.TYPED));
     }
 
     private void refreshCurrentPage() {
@@ -1324,8 +1349,6 @@ public final class MainActivity extends ComponentActivity implements
         settingsButton.setSelected(settingsVisible);
 
         progress.setVisibility(websiteSelected ? View.VISIBLE : View.GONE);
-        addressInput.setEnabled(websiteSelected && !overlayVisible);
-        addressInput.setAlpha(addressInput.isEnabled() ? 1f : 0.68f);
         boolean canPullRefresh = websiteSelected
                 && !overlayVisible
                 && navigation != null
