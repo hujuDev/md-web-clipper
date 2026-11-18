@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace = "dev.huju.geckoclipper"
+    namespace = "dev.huju.mdclip"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.huju.geckoclipper"
+        applicationId = "dev.huju.mdclip"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.5.0"
+        versionCode = 7
+        versionName = "0.6.0"
 
     }
 
@@ -60,7 +60,7 @@ dependencies {
 }
 
 val bundledExtension = layout.projectDirectory.dir(
-    "src/main/assets/extensions/gecko-clipper"
+    "src/main/assets/extensions/md-clip"
 )
 
 tasks.named("preBuild") {

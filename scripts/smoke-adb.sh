@@ -2,7 +2,7 @@
 set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-package="dev.huju.geckoclipper"
+package="dev.huju.mdclip"
 serial=""
 apk=""
 wait_seconds=35

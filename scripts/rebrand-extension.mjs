@@ -17,7 +17,7 @@ const targetDir = path.join(
   "main",
   "assets",
   "extensions",
-  "gecko-clipper",
+  "md-clip",
 );
 
 if (!fs.existsSync(path.join(sourceDir, "manifest.json"))) {
@@ -30,12 +30,12 @@ fs.cpSync(sourceDir, targetDir, { recursive: true });
 
 const manifestPath = path.join(targetDir, "manifest.json");
 const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-manifest.name = "Markdown Clipper";
+manifest.name = "Markdown Web Clipper";
 manifest.description =
   "Unofficial Android web clipping prototype for saving pages to Obsidian.";
 manifest.homepage_url = "https://github.com/obsidianmd/obsidian-clipper";
 manifest.browser_specific_settings.gecko.id =
-  "gecko-clipper-mvp@huju.local";
+  "md-clip@huju.dev";
 delete manifest.icons;
 if (manifest.action) {
   delete manifest.action.default_icon;
@@ -55,7 +55,7 @@ const visit = (directory) => {
     }
     const original = fs.readFileSync(filePath, "utf8");
     const rebranded = original
-      .replaceAll("Obsidian Web Clipper", "Markdown Clipper")
+      .replaceAll("Obsidian Web Clipper", "Markdown Web Clipper")
       .replaceAll(
         "The official extension for Obsidian.",
         "An unofficial Android clipping prototype.",

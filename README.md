@@ -1,4 +1,4 @@
-# Markdown Clipper
+# Markdown Web Clipper
 
 An Android integration spike that makes a rebranded build of the open-source
 Obsidian Web Clipper available as an Android share target.
@@ -93,8 +93,8 @@ The build runs Android lint and unit tests, then produces separate APKs for a
 physical ARM64 phone and an x86_64 emulator:
 
 ```text
-markdown-clipper-0.4.0-arm64-debug.apk
-markdown-clipper-0.4.0-x86_64-debug.apk
+md-clip-0.6.0-arm64-debug.apk
+md-clip-0.6.0-x86_64-debug.apk
 ```
 
 These APKs are debug-signed and intended for local testing only.
@@ -103,15 +103,15 @@ With USB debugging enabled, install it with:
 
 ```bash
 ./.android-sdk/platform-tools/adb install -r \
-  markdown-clipper-0.4.0-arm64-debug.apk
+  md-clip-0.6.0-arm64-debug.apk
 ```
 
 ## Test on a device
 
 1. Install the APK and ensure Obsidian has a vault open.
-2. Share article A and choose **Clip with Markdown Clipper**.
+2. Share article A and choose **Clip with MD-Clip**.
 3. Use the toolbar surface toggle, tap **Add to Obsidian**, then return to
-   Markdown Clipper.
+   Markdown Web Clipper.
 4. Confirm the app briefly restores article A and never leaves a black surface.
    Pull down from the top to refresh, then switch back to Clip.
 5. Edit the address and confirm the keyboard's Go action opens the new URL.
@@ -128,7 +128,7 @@ With USB debugging enabled, install it with:
     Settings → Theme in System, Light, and Dark, then verify the app name and
     version under Settings → About.
 
-For authenticated sites, log in inside Markdown Clipper once. Cookies and
+For authenticated sites, log in inside Markdown Web Clipper once. Cookies and
 extension storage persist in the app's Gecko profile.
 
 For repeatable launch and share regression checks, pass an explicit target and
@@ -137,7 +137,7 @@ the matching ABI APK:
 ```bash
 ./scripts/smoke-adb.sh \
   --serial emulator-5554 \
-  --apk markdown-clipper-0.4.0-x86_64-debug.apk
+  --apk md-clip-0.6.0-x86_64-debug.apk
 ```
 
 The smoke suite installs the APK and checks plain launch, a cold URL share,
@@ -160,12 +160,19 @@ main process after return. It saves bounded logs under `diagnostics/`.
 
 ## Compatibility identifiers
 
-The canonical product name is **Markdown Clipper**. The Android application ID
-and Java package (`dev.huju.geckoclipper`), built-in WebExtension ID
-(`gecko-clipper-mvp@huju.local`), asset directory, and Git checkout path retain
-their original internal names. Keeping them stable preserves installed-app
-upgrades, Gecko profile/extension state, and the existing server/laptop Git
-relationship; they should change only as part of a deliberate migration.
+The product name is **Markdown Web Clipper**; the launcher label is
+**MD-Clip**. Since 0.6.0 the Android application ID and Java package are
+`dev.huju.mdclip`, the built-in WebExtension ID is `md-clip@huju.dev`, and the
+bundled extension lives in `app/src/main/assets/extensions/md-clip`. Builds
+before 0.6.0 used `dev.huju.geckoclipper` and `gecko-clipper-mvp@huju.local`;
+they install as a separate app and do not share clip history or extension
+state with 0.6.0. Keep these identifiers stable from now on: changing them
+breaks in-place upgrades.
+
+The launcher icon combines the public-domain (CC0)
+[Markdown mark](https://github.com/dcurtis/markdown-mark) with a browser
+window and a paper clip. It is an adaptive icon with a monochrome layer for
+Android 13 themed icons.
 
 ## Upstream
 

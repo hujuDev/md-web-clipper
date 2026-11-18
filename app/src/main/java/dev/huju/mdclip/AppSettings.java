@@ -1,0 +1,83 @@
+package dev.huju.mdclip;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
+
+/** Small app-owned preference store, intentionally separate from clip history. */
+final class AppSettings {
+    private static final String PREFERENCES = "app_settings";
+    private static final String THEME_KEY = "theme";
+    private static final String VAULT_FOLDER_KEY = "vault_folder_uri";
+
+    enum ThemeMode {
+        SYSTEM("system"),
+        LIGHT("light"),
+        DARK("dark");
+
+        private final String preferenceValue;
+
+        ThemeMode(String preferenceValue) {
+            this.preferenceValue = preferenceValue;
+        }
+
+        static ThemeMode fromPreference(String value) {
+            for (ThemeMode mode : values()) {
+                if (mode.preferenceValue.equals(value)) {
+                    return mode;
+                }
+            }
+            return SYSTEM;
+        }
+    }
+
+    private AppSettings() {
+    }
+
+    static ThemeMode themeMode(Context context) {
+        return ThemeMode.fromPreference(preferences(context).getString(THEME_KEY, null));
+    }
+
+    static void setThemeMode(Context context, ThemeMode mode) {
+        preferences(context).edit().putString(THEME_KEY, mode.preferenceValue).apply();
+    }
+
+    /** The document-tree URI of the vault folder the user granted, or null. */
+    static String vaultFolderUri(Context context) {
+        return preferences(context).getString(VAULT_FOLDER_KEY, null);
+    }
+
+    static void setVaultFolderUri(Context context, String uri) {
+        SharedPreferences.Editor editor = preferences(context).edit();
+        if (uri == null) {
+            editor.remove(VAULT_FOLDER_KEY);
+        } else {
+            editor.putString(VAULT_FOLDER_KEY, uri);
+        }
+        editor.apply();
+    }
+
+    /** Applies an activity-local override while leaving System truly system-driven. */
+    static Context themedContext(Context base) {
+        ThemeMode mode = themeMode(base);
+        if (mode == ThemeMode.SYSTEM) {
+            return base;
+        }
+        int nightMode = mode == ThemeMode.DARK
+                ? Configuration.UI_MODE_NIGHT_YES
+                : Configuration.UI_MODE_NIGHT_NO;
+        Configuration configuration = new Configuration(
+                base.getResources().getConfiguration()
+        );
+        configuration.uiMode = (configuration.uiMode
+                & ~Configuration.UI_MODE_NIGHT_MASK) | nightMode;
+        return base.createConfigurationContext(configuration);
+    }
+
+    private static SharedPreferences preferences(Context context) {
+        return context.getApplicationContext().getSharedPreferences(
+                PREFERENCES,
+                Context.MODE_PRIVATE
+        );
+    }
+}

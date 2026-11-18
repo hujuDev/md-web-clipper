@@ -45,7 +45,7 @@ mkdir -p "${diagnostics_dir}"
 
 "${adb}" logcat -b crash -c
 
-printf '\n>>> Open Markdown Clipper exactly as before and wait for it to crash.\n'
+printf '\n>>> Open Markdown Web Clipper exactly as before and wait for it to crash.\n'
 read -r -p "    Press Enter after the crash: " _
 
 "${adb}" logcat -b crash -d -v threadtime >"${crash_log}"

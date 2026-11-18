@@ -18,4 +18,5 @@
     <color name="clipper_chip_opened">#EEECF2</color>
     <color name="clipper_chip_sent">#FFF0C7</color>
     <color name="clipper_chip_saved">#DFF3E9</color>
+    <color name="launcher_background">#6750D8</color>
 </resources>

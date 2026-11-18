@@ -4,7 +4,7 @@
 .tooling/
 local.properties
 **/build/
-app/src/main/assets/extensions/gecko-clipper/
+app/src/main/assets/extensions/md-clip/
 upstream/obsidian-clipper/node_modules/
 upstream/obsidian-clipper/dist/
 upstream/obsidian-clipper/dist_firefox/

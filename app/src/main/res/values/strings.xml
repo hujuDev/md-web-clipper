@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Markdown Clipper</string>
-    <string name="share_target_label">Clip with Markdown Clipper</string>
+    <string name="app_name">Markdown Web Clipper</string>
+    <string name="launcher_label">MD-Clip</string>
+    <string name="share_target_label">Clip with MD-Clip</string>
     <string name="action_back">Back</string>
     <string name="action_paste">Paste link</string>
     <string name="paste_no_link">The clipboard has no web link</string>
@@ -34,7 +35,7 @@
     <string name="status_saved">Saved in Obsidian · exact note confirmed</string>
     <string name="history_title">Clip history</string>
     <string name="history_empty_title">No history yet</string>
-    <string name="history_empty_message">Share a web page with Markdown Clipper. It will appear here before you send it to Obsidian.</string>
+    <string name="history_empty_message">Share a web page with Markdown Web Clipper. It will appear here before you send it to Obsidian.</string>
     <string name="history_status_shared">Shared with app</string>
     <string name="history_status_opened">Opened in app</string>
     <string name="history_status_sent">Sent to Obsidian</string>
@@ -60,12 +61,12 @@
     <string name="settings_vault_clear">Remove access</string>
     <string name="history_note_missing">%1$s (not found in vault)</string>
     <string name="settings_theme_title">Theme</string>
-    <string name="settings_theme_summary">Choose how Markdown Clipper looks. System default follows your phone automatically.</string>
+    <string name="settings_theme_summary">Choose how Markdown Web Clipper looks. System default follows your phone automatically.</string>
     <string name="settings_theme_system">System default</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_about_section">App</string>
-    <string name="settings_about_title">About Markdown Clipper</string>
+    <string name="settings_about_title">About Markdown Web Clipper</string>
     <string name="settings_open_about">Open about page</string>
     <string name="about_title">About</string>
     <string name="about_version">Version %1$s</string>

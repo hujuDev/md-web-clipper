@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon: browser window with the Markdown mark (CC0, dcurtis/markdown-mark) and a paper clip over the top edge. 108dp adaptive-icon canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M37,34H71A7,7 0 0,1 78,41V69A7,7 0 0,1 71,76H37A7,7 0 0,1 30,69V41A7,7 0 0,1 37,34Z" />
+    <path android:fillColor="#FFCFC6FF" android:pathData="M30,41A7,7 0 0,1 37,34H71A7,7 0 0,1 78,41V43H30Z" />
+    <path android:fillColor="#FF6750D8" android:pathData="M34.3,38.5A1.7,1.7 0 1,0 37.7,38.5A1.7,1.7 0 1,0 34.3,38.5ZM39.3,38.5A1.7,1.7 0 1,0 42.7,38.5A1.7,1.7 0 1,0 39.3,38.5ZM44.3,38.5A1.7,1.7 0 1,0 47.7,38.5A1.7,1.7 0 1,0 44.3,38.5Z" />
+    <path android:fillColor="#FF6750D8" android:pathData="M39.058,67.753L39.058,54.047L43.096,54.047L47.135,59.086L51.173,54.047L55.212,54.047L55.212,67.753L51.173,67.753L51.173,59.892L47.135,64.931L43.096,59.892L43.096,67.753ZM64.298,67.753L58.240,61.102L62.279,61.102L62.279,54.047L66.317,54.047L66.317,61.102L70.356,61.102Z" />
+    <group>
+        <clip-path android:pathData="M0,0H108V34H0Z" />
+        <group android:translateX="63" android:translateY="34" android:rotation="-22">
+            <group android:translateX="-3">
+                <path android:pathData="M0,5V-1a3,3 0 0,1 6,0V2" android:strokeColor="#FF9C88FF" android:strokeWidth="2.6" android:strokeLineCap="round" />
+                <path android:pathData="M6,-2V16a3,3 0 0,1 -6,0V6" android:strokeColor="#FF9C88FF" android:strokeWidth="2.6" android:strokeLineCap="round" />
+            </group>
+        </group>
+    </group>
+    <group>
+        <clip-path android:pathData="M0,34H108V108H0Z" />
+        <group android:translateX="63" android:translateY="34" android:rotation="-22">
+            <group android:translateX="-3">
+                <path android:pathData="M6,-2V16a3,3 0 0,1 -6,0V6" android:strokeColor="#FF9C88FF" android:strokeWidth="2.6" android:strokeLineCap="round" />
+            </group>
+        </group>
+    </group>
+</vector>

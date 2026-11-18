@@ -1,12 +1,12 @@
-# Markdown Clipper domain context
+# Markdown Web Clipper domain context
 
-Markdown Clipper is an Android share target that hosts a rebranded Firefox
+Markdown Web Clipper is an Android share target that hosts a rebranded Firefox
 WebExtension in GeckoView.
 
-The Android package, Java namespace, WebExtension ID, asset directory, and
-repository path retain their original `geckoclipper`/`gecko-clipper` values for
-upgrade, profile-state, and checkout compatibility. They are implementation
-identifiers, not the product name.
+Its launcher label is MD-Clip. The Android package and Java namespace are
+`dev.huju.mdclip` and the WebExtension ID is `md-clip@huju.dev` (renamed from
+the `geckoclipper`/`gecko-clipper` identifiers in 0.6.0). The local checkout
+path still says `gecko-clipper-mvp`; it is not part of the product.
 
 ## Terms
 
@@ -27,7 +27,7 @@ identifiers, not the product name.
 - **save handoff** — interception of an `obsidian:` URI and delegation to the
   installed Android app registered for that scheme.
 - **history entry** — an app-private record created when a web URL is shared
-  with or opened in Markdown Clipper, then advanced as its save handoff is
+  with or opened in Markdown Web Clipper, then advanced as its save handoff is
   launched and confirmed; one entry or the complete local history can be
   deleted without affecting Obsidian notes.
 - **app theme** — the native UI's System, Light, or Dark appearance. System is

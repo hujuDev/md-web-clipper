@@ -23,7 +23,7 @@ elif ! command -v javac >/dev/null 2>&1; then
     exit 1
 fi
 
-extension_content="${project_dir}/app/src/main/assets/extensions/gecko-clipper/content.js"
+extension_content="${project_dir}/app/src/main/assets/extensions/md-clip/content.js"
 if [[ ! -f "${extension_content}" ]] ||
     ! grep -F "ReliableDefuddle" "${extension_content}" >/dev/null; then
     echo "Bundled WebExtension is stale. Run ./scripts/prepare-extension.sh first." >&2
@@ -52,14 +52,14 @@ fi
 for apk in "${arm64_apk}" "${x86_64_apk}"; do
     if ! unzip -t \
         "${apk}" \
-        'assets/extensions/gecko-clipper/_locales/en/messages.json' \
+        'assets/extensions/md-clip/_locales/en/messages.json' \
         >/dev/null; then
         echo "Bundled WebExtension locale is missing from ${apk}" >&2
         exit 1
     fi
     if ! unzip -p \
         "${apk}" \
-        'assets/extensions/gecko-clipper/content.js' |
+        'assets/extensions/md-clip/content.js' |
         grep -F "ReliableDefuddle" >/dev/null; then
         echo "Reliable title extraction is missing from ${apk}" >&2
         exit 1
@@ -68,11 +68,11 @@ done
 
 install -m 0644 \
     "${arm64_apk}" \
-    "${project_dir}/markdown-clipper-${version_name}-arm64-debug.apk"
+    "${project_dir}/md-clip-${version_name}-arm64-debug.apk"
 install -m 0644 \
     "${x86_64_apk}" \
-    "${project_dir}/markdown-clipper-${version_name}-x86_64-debug.apk"
+    "${project_dir}/md-clip-${version_name}-x86_64-debug.apk"
 
 printf 'APKs ready:\n  %s\n  %s\n' \
-    "${project_dir}/markdown-clipper-${version_name}-arm64-debug.apk" \
-    "${project_dir}/markdown-clipper-${version_name}-x86_64-debug.apk"
+    "${project_dir}/md-clip-${version_name}-arm64-debug.apk" \
+    "${project_dir}/md-clip-${version_name}-x86_64-debug.apk"
