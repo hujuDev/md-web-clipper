@@ -3,7 +3,7 @@
 Markdown Web Clipper is an Android share target that hosts a rebranded Firefox
 WebExtension in GeckoView.
 
-Its launcher label is MD-Clip. The Android package and Java namespace are
+Its launcher label is MD Web Clipper. The Android package and Java namespace are
 `dev.huju.mdclip` and the WebExtension ID is `md-clip@huju.dev` (renamed from
 the `geckoclipper`/`gecko-clipper` identifiers in 0.6.0). The local checkout
 path still says `gecko-clipper-mvp`; it is not part of the product.

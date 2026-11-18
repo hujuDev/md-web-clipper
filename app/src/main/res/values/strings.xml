@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Markdown Web Clipper</string>
-    <string name="launcher_label">MD-Clip</string>
-    <string name="share_target_label">Clip with MD-Clip</string>
+    <string name="launcher_label">MD Web Clipper</string>
+    <string name="share_target_label">Clip with MD Web Clipper</string>
     <string name="action_back">Back</string>
     <string name="action_paste">Paste link</string>
     <string name="paste_no_link">The clipboard has no web link</string>

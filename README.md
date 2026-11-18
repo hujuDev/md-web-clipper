@@ -109,7 +109,7 @@ With USB debugging enabled, install it with:
 ## Test on a device
 
 1. Install the APK and ensure Obsidian has a vault open.
-2. Share article A and choose **Clip with MD-Clip**.
+2. Share article A and choose **Clip with MD Web Clipper**.
 3. Use the toolbar surface toggle, tap **Add to Obsidian**, then return to
    Markdown Web Clipper.
 4. Confirm the app briefly restores article A and never leaves a black surface.
@@ -161,7 +161,7 @@ main process after return. It saves bounded logs under `diagnostics/`.
 ## Compatibility identifiers
 
 The product name is **Markdown Web Clipper**; the launcher label is
-**MD-Clip**. Since 0.6.0 the Android application ID and Java package are
+**MD Web Clipper**. Since 0.6.0 the Android application ID and Java package are
 `dev.huju.mdclip`, the built-in WebExtension ID is `md-clip@huju.dev`, and the
 bundled extension lives in `app/src/main/assets/extensions/md-clip`. Builds
 before 0.6.0 used `dev.huju.geckoclipper` and `gecko-clipper-mvp@huju.local`;

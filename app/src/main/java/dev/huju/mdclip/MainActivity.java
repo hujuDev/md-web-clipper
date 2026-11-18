@@ -1140,7 +1140,7 @@ public final class MainActivity extends ComponentActivity implements
                 + "<main><div class=\"card\">"
                 + "<h1>Clip a web page</h1>"
                 + "<p>Share a link from any app and choose "
-                + "<strong>Clip with MD-Clip</strong>, "
+                + "<strong>Clip with MD Web Clipper</strong>, "
                 + "or tap the paste button below.</p>"
                 + "</div></main>";
         loadPage(PageLoadRequest.preserve(
