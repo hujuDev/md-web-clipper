@@ -113,6 +113,8 @@ public final class MainActivity extends ComponentActivity implements
     private boolean canGoBack;
     /** True from page start until page stop; the progress bar shows only then. */
     private boolean pageLoading;
+    /** Save link whose vault name is being checked or questioned in a dialog. */
+    private String vaultCheckUrl;
     private boolean activityStarted;
     private boolean handoffPending;
     private String pendingHandoffHistoryEntryId;
@@ -2021,84 +2023,146 @@ public final class MainActivity extends ComponentActivity implements
 
     private void handleSaveHandoff(String url, ClipContext suppliedContext) {
         runOnUiThread(() -> {
-            if (handoffPending) {
+            if (handoffPending || url.equals(vaultCheckUrl)) {
                 Log.d(TAG, "Ignoring duplicate Obsidian handoff callback");
                 return;
             }
-
             ClipContext popupContext = suppliedContext != null
                     ? suppliedContext
                     : activePopupContext;
-            ClipContext context = resolveHandoffContext(popupContext);
-            if (context == null) {
-                Log.w(TAG, "Ignoring stale or uncorrelated Obsidian handoff");
-                return;
-            }
-            String historyEntryId = context.historyEntryId;
             ObsidianNoteTarget target = ObsidianNoteTarget.parseSaveUri(url);
-            String handoffKey = (historyEntryId != null
-                    ? historyEntryId
-                    : "untracked-" + context.navigationGeneration)
-                    + "|"
-                    + (target != null
-                    ? target.handoffKey()
-                    : Integer.toHexString(url.hashCode()));
-            if (handoffKey.equals(lastHandoffKey)) {
-                Log.d(TAG, "Ignoring duplicate Obsidian handoff callback");
+            String vault = target != null ? target.vault() : null;
+            if (vault == null || AppSettings.vaultFolderUri(this) == null) {
+                launchSaveHandoff(url, popupContext);
                 return;
             }
+            // Obsidian opens without saving anything when the named vault
+            // doesn't exist, so catch a vault name that doesn't match.
+            vaultCheckUrl = url;
+            notePresence.vaultNames(known -> {
+                if (destroying) {
+                    vaultCheckUrl = null;
+                    return;
+                }
+                List<String> alternatives =
+                        VaultNames.missingVaultAlternatives(vault, known);
+                if (alternatives == null) {
+                    vaultCheckUrl = null;
+                    launchSaveHandoff(url, popupContext);
+                } else {
+                    Log.w(TAG, "Clip vault \"" + vault + "\" not among " + alternatives);
+                    showVaultMissingDialog(vault, alternatives, () ->
+                            launchSaveHandoff(url, popupContext));
+                }
+            });
+        });
+    }
 
-            boolean trackSave = historyEntryId != null
-                    && target != null
-                    && target.handoffKey().getBytes(StandardCharsets.UTF_8).length
-                    <= ClipHistoryEntry.MAX_TARGET_UTF8_BYTES;
-            String launchUrl = trackSave
-                    ? ClipCallbackContract.addSuccessCallback(url, historyEntryId)
-                    : url;
-            handoffPending = true;
-            pendingHandoffHistoryEntryId = historyEntryId;
-            lastHandoffKey = handoffKey;
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(launchUrl));
-                intent.setPackage(OBSIDIAN_PACKAGE);
-                startActivity(intent);
-                if (trackSave) {
-                    try {
-                        historyRepository.markSent(historyEntryId, target);
-                    } catch (RuntimeException error) {
-                        Log.e(TAG, "Could not persist Obsidian handoff", error);
-                    }
-                }
-                boolean isCurrentContext = isCurrentClipContext(context);
-                if (isCurrentContext) {
-                    navigation.onSaveHandoff();
-                }
-                // Tear down the overlay deterministically in this UI turn. The
-                // previous delayed View callback raced the Activity pause and
-                // could leave a dead full-screen Gecko surface on return.
-                if (contextMatches(popupContext, activePopupContext)) {
-                    discardPopup();
-                }
-                if (isCurrentContext) {
-                    setStatus(
-                            getString(R.string.status_sent),
-                            R.color.clipper_success
-                    );
-                }
-            } catch (ActivityNotFoundException | SecurityException error) {
-                handoffPending = false;
-                pendingHandoffHistoryEntryId = null;
-                lastHandoffKey = null;
-                if (isCurrentClipContext(context)) {
-                    setStatus("Obsidian is not installed", R.color.clipper_error);
-                    Toast.makeText(
-                            this,
-                            "No app is registered for obsidian: URLs.",
-                            Toast.LENGTH_LONG
-                    ).show();
+    private void showVaultMissingDialog(
+            String vault,
+            List<String> existing,
+            Runnable sendAnyway
+    ) {
+        if (isFinishing() || isDestroyed()) {
+            vaultCheckUrl = null;
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.vault_missing_title, vault))
+                .setMessage(getString(
+                        R.string.vault_missing_message,
+                        vault,
+                        String.join(", ", existing)
+                ))
+                .setPositiveButton(
+                        R.string.vault_missing_open_settings,
+                        (dialog, which) -> openClipperSettings()
+                )
+                .setNeutralButton(
+                        R.string.vault_missing_send_anyway,
+                        (dialog, which) -> sendAnyway.run()
+                )
+                .setNegativeButton(android.R.string.cancel, null)
+                .setOnDismissListener(dialog -> vaultCheckUrl = null)
+                .show();
+        setStatus(getString(R.string.status_vault_missing), R.color.clipper_error);
+    }
+
+    /** Opens Obsidian with the save link and records the attempt in history. */
+    private void launchSaveHandoff(String url, ClipContext popupContext) {
+        if (handoffPending) {
+            Log.d(TAG, "Ignoring duplicate Obsidian handoff callback");
+            return;
+        }
+        ClipContext context = resolveHandoffContext(popupContext);
+        if (context == null) {
+            Log.w(TAG, "Ignoring stale or uncorrelated Obsidian handoff");
+            return;
+        }
+        String historyEntryId = context.historyEntryId;
+        ObsidianNoteTarget target = ObsidianNoteTarget.parseSaveUri(url);
+        String handoffKey = (historyEntryId != null
+                ? historyEntryId
+                : "untracked-" + context.navigationGeneration)
+                + "|"
+                + (target != null
+                ? target.handoffKey()
+                : Integer.toHexString(url.hashCode()));
+        if (handoffKey.equals(lastHandoffKey)) {
+            Log.d(TAG, "Ignoring duplicate Obsidian handoff callback");
+            return;
+        }
+
+        boolean trackSave = historyEntryId != null
+                && target != null
+                && target.handoffKey().getBytes(StandardCharsets.UTF_8).length
+                <= ClipHistoryEntry.MAX_TARGET_UTF8_BYTES;
+        String launchUrl = trackSave
+                ? ClipCallbackContract.addSuccessCallback(url, historyEntryId)
+                : url;
+        handoffPending = true;
+        pendingHandoffHistoryEntryId = historyEntryId;
+        lastHandoffKey = handoffKey;
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(launchUrl));
+            intent.setPackage(OBSIDIAN_PACKAGE);
+            startActivity(intent);
+            if (trackSave) {
+                try {
+                    historyRepository.markSent(historyEntryId, target);
+                } catch (RuntimeException error) {
+                    Log.e(TAG, "Could not persist Obsidian handoff", error);
                 }
             }
-        });
+            boolean isCurrentContext = isCurrentClipContext(context);
+            if (isCurrentContext) {
+                navigation.onSaveHandoff();
+            }
+            // Tear down the overlay deterministically in this UI turn. The
+            // previous delayed View callback raced the Activity pause and
+            // could leave a dead full-screen Gecko surface on return.
+            if (contextMatches(popupContext, activePopupContext)) {
+                discardPopup();
+            }
+            if (isCurrentContext) {
+                setStatus(
+                        getString(R.string.status_sent),
+                        R.color.clipper_success
+                );
+            }
+        } catch (ActivityNotFoundException | SecurityException error) {
+            handoffPending = false;
+            pendingHandoffHistoryEntryId = null;
+            lastHandoffKey = null;
+            if (isCurrentClipContext(context)) {
+                setStatus("Obsidian is not installed", R.color.clipper_error);
+                Toast.makeText(
+                        this,
+                        "No app is registered for obsidian: URLs.",
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        }
     }
 
     private void updateHistoryPage(

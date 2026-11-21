@@ -90,6 +90,21 @@ final class NotePresenceTracker {
         });
     }
 
+    /**
+     * Lists the vaults in the granted vault folder and reports them on the
+     * main thread; null when there is no folder or no vault was found.
+     */
+    void vaultNames(Consumer<List<String>> callback) {
+        String folder = AppSettings.vaultFolderUri(context);
+        executor.execute(() -> {
+            List<String> names = new SafVaultFiles(
+                    context.getContentResolver(),
+                    folder
+            ).vaultNames();
+            main.post(() -> callback.accept(names));
+        });
+    }
+
     /** Persists a vault-confirmed save. @return true if history changed. */
     private boolean record(ClipHistoryEntry entry, NotePresenceResolver.EntryCheck result) {
         if (result.actualTarget == null) {

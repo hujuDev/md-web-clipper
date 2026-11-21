@@ -5,6 +5,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -12,6 +13,8 @@ import java.util.List;
  * The grant may be the vault itself or a folder that contains the vaults.
  */
 final class SafVaultFiles implements VaultFiles {
+    private static final String CONFIG_FOLDER = ".obsidian";
+
     private final ContentResolver resolver;
     private final Uri treeUri;
 
@@ -79,16 +82,68 @@ final class SafVaultFiles implements VaultFiles {
         }
     }
 
+    /**
+     * Names of the vaults in the granted folder: the folder itself when it
+     * holds a {@code .obsidian} config folder, otherwise its subfolders that
+     * do. Null when there is no grant, it can't be read, or no vault is found.
+     */
+    List<String> vaultNames() {
+        if (treeUri == null) {
+            return null;
+        }
+        try {
+            String rootId = DocumentsContract.getTreeDocumentId(treeUri);
+            List<String[]> entries = children(rootId);
+            if (containsName(entries, CONFIG_FOLDER)) {
+                String name = displayName(rootId);
+                return name == null ? null : List.of(name);
+            }
+            List<String> names = new ArrayList<>();
+            for (String[] entry : entries) {
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(entry[2])
+                        && entry[1] != null
+                        && !entry[1].startsWith(".")
+                        && containsName(children(entry[0]), CONFIG_FOLDER)) {
+                    names.add(entry[1]);
+                }
+            }
+            return names.isEmpty() ? null : names;
+        } catch (RuntimeException error) {
+            return null;
+        }
+    }
+
     private String child(String parentId, String name) {
+        for (String[] entry : children(parentId)) {
+            if (name.equalsIgnoreCase(entry[1])) {
+                return entry[0];
+            }
+        }
+        return null;
+    }
+
+    private static boolean containsName(List<String[]> entries, String name) {
+        for (String[] entry : entries) {
+            if (name.equals(entry[1])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Document id, display name and MIME type of each child. */
+    private List<String[]> children(String parentId) {
         Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri,
                 parentId
         );
+        List<String[]> result = new ArrayList<>();
         try (Cursor cursor = resolver.query(
                 children,
                 new String[] {
                         DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                        DocumentsContract.Document.COLUMN_DISPLAY_NAME
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE
                 },
                 null,
                 null,
@@ -98,11 +153,13 @@ final class SafVaultFiles implements VaultFiles {
                 throw new IllegalStateException("Document provider unavailable");
             }
             while (cursor.moveToNext()) {
-                if (name.equalsIgnoreCase(cursor.getString(1))) {
-                    return cursor.getString(0);
-                }
+                result.add(new String[] {
+                        cursor.getString(0),
+                        cursor.getString(1),
+                        cursor.getString(2)
+                });
             }
         }
-        return null;
+        return result;
     }
 }
