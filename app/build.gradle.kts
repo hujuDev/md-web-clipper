@@ -10,8 +10,8 @@ android {
         applicationId = "dev.huju.mdclip"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.7.0"
+        versionCode = 11
+        versionName = "0.7.1"
 
     }
 

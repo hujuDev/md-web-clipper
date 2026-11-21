@@ -111,6 +111,8 @@ public final class MainActivity extends ComponentActivity implements
     private final Map<GeckoSession, ClipContext> sessionClipContexts =
             Collections.synchronizedMap(new WeakHashMap<>());
     private boolean canGoBack;
+    /** True from page start until page stop; the progress bar shows only then. */
+    private boolean pageLoading;
     private boolean activityStarted;
     private boolean handoffPending;
     private String pendingHandoffHistoryEntryId;
@@ -829,7 +831,7 @@ public final class MainActivity extends ComponentActivity implements
                             )
                     );
                     pageAction = null;
-                    progress.setProgress(5);
+                    setPageProgress(5, true);
                     showBrowserState(
                             R.string.state_loading_title,
                             R.string.state_loading_message,
@@ -844,14 +846,14 @@ public final class MainActivity extends ComponentActivity implements
             @Override
             public void onProgressChange(GeckoSession source, int value) {
                 if (isCurrentPageCallback(source, generation)) {
-                    progress.setProgress(value);
+                    setPageProgress(value, value < 100);
                 }
             }
 
             @Override
             public void onPageStop(GeckoSession source, boolean success) {
                 if (isCurrentPageCallback(source, generation)) {
-                    progress.setProgress(success ? 100 : 0);
+                    setPageProgress(success ? 100 : 0, false);
                     navigation.onPageLoaded(generation, success);
                     finishPageRefresh(generation);
                     if (success) {
@@ -1254,7 +1256,7 @@ public final class MainActivity extends ComponentActivity implements
         );
         pageAction = null;
         canGoBack = false;
-        progress.setProgress(0);
+        setPageProgress(0, true);
         showBrowserState(
                 R.string.state_loading_title,
                 R.string.state_loading_message,
@@ -1347,6 +1349,15 @@ public final class MainActivity extends ComponentActivity implements
         return pageAction != null ? pageAction : defaultAction;
     }
 
+    /** Updates the page progress bar and hides it once loading has finished. */
+    private void setPageProgress(int value, boolean loading) {
+        progress.setProgress(value);
+        if (pageLoading != loading) {
+            pageLoading = loading;
+            updateClipButton();
+        }
+    }
+
     private void updateClipButton() {
         if (surfaceToggleButton == null) {
             return;
@@ -1386,7 +1397,11 @@ public final class MainActivity extends ComponentActivity implements
         historyButton.setSelected(historyVisible);
         settingsButton.setSelected(settingsVisible);
 
-        progress.setVisibility(websiteSelected ? View.VISIBLE : View.GONE);
+        // INVISIBLE, not GONE, while idle so the page does not shift by the
+        // bar's height whenever a load starts or ends.
+        progress.setVisibility(!websiteSelected
+                ? View.GONE
+                : pageLoading ? View.VISIBLE : View.INVISIBLE);
         boolean canPullRefresh = websiteSelected
                 && !overlayVisible
                 && navigation != null
