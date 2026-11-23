@@ -609,6 +609,15 @@ public final class MainActivity extends ComponentActivity implements
             icon.setTint(getColor(textColor));
         }
         surfaceToggleButton.setCompoundDrawablesRelative(icon, null, null, null);
+        // Keep "Clip" and "Page" the same width so the button doesn't jump:
+        // pad the shorter label so icon and text stay centred together.
+        android.graphics.Paint paint = surfaceToggleButton.getPaint();
+        float clipWidth = paint.measureText(getString(R.string.action_clip));
+        float pageWidth = paint.measureText(getString(R.string.action_page));
+        float current = websiteSelected ? clipWidth : pageWidth;
+        int extra = Math.round(Math.max(clipWidth, pageWidth) - current);
+        surfaceToggleButton.setPaddingRelative(
+                dp(14) + extra / 2, 0, dp(18) + extra - extra / 2, 0);
     }
 
     private ImageButton toolbarButton(int iconResource, int labelResource) {
