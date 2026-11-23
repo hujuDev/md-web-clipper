@@ -60,6 +60,16 @@ const hotkeysPatches = [
   ],
 ];
 
+// src/utils/reader.ts: the reader toolbar's "Add to Obsidian" button opens
+// the clipper inside the page; the app's Clip button already does that, so
+// leave it out of the toolbar.
+const readerPatches = [
+  [
+    "\t\ttriggerGroup.appendChild(addToObsidianBtn);\n",
+    "",
+  ],
+];
+
 module.exports = function androidSourceLoader(source) {
   const file = this.resourcePath.replaceAll("\\", "/");
   const patches = file.endsWith("/src/background.ts")
@@ -68,7 +78,9 @@ module.exports = function androidSourceLoader(source) {
       ? popupPatches
       : file.endsWith("/src/utils/hotkeys.ts")
         ? hotkeysPatches
-        : [];
+        : file.endsWith("/src/utils/reader.ts")
+          ? readerPatches
+          : [];
   let patched = source;
   for (const [from, to] of patches) {
     const count = patched.split(from).length - 1;
