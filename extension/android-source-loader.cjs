@@ -51,13 +51,24 @@ const popupPatches = [
   ],
 ];
 
+// src/utils/hotkeys.ts: the settings page lists keyboard shortcuts through
+// browser.commands, which Android lacks; list none instead of throwing.
+const hotkeysPatches = [
+  [
+    "const commands = await browser.commands.getAll();",
+    "const commands = browser.commands ? await browser.commands.getAll() : [];",
+  ],
+];
+
 module.exports = function androidSourceLoader(source) {
   const file = this.resourcePath.replaceAll("\\", "/");
   const patches = file.endsWith("/src/background.ts")
     ? backgroundPatches
     : file.endsWith("/src/core/popup.ts")
       ? popupPatches
-      : [];
+      : file.endsWith("/src/utils/hotkeys.ts")
+        ? hotkeysPatches
+        : [];
   let patched = source;
   for (const [from, to] of patches) {
     const count = patched.split(from).length - 1;

@@ -751,6 +751,10 @@ public final class MainActivity extends ComponentActivity implements
     private void closeAuxiliaryPopup() {
         boolean reopenClipper = auxiliaryReturnsToClip;
         discardPopup();
+        // tabs.create made the extension page Gecko's active tab. Hand that
+        // back to the page, or the clipper has no tab to clip and the page
+        // stays inactive (frozen).
+        setPageSessionActive(true);
         if (reopenClipper) {
             openClipper();
         }
@@ -1664,6 +1668,7 @@ public final class MainActivity extends ComponentActivity implements
         if (popupIsAuxiliary) {
             // The Clip button means the clipper, not a settings page left open.
             discardPopup();
+            setPageSessionActive(true);
         }
         if (isPopupReady()) {
             selectedSurface = Surface.CLIP;
