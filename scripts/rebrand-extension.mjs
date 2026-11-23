@@ -67,6 +67,15 @@ const visit = (directory) => {
 };
 visit(targetDir);
 
+// Upstream calls showError('failedToToggleHighlighter') without defining the
+// message, so the popup shows the raw key. Add an English fallback.
+const englishMessagesPath = path.join(targetDir, "_locales", "en", "messages.json");
+const englishMessages = JSON.parse(fs.readFileSync(englishMessagesPath, "utf8"));
+englishMessages.failedToToggleHighlighter ??= {
+  message: "Couldn't turn the highlighter on or off. Reload the page and try again.",
+};
+fs.writeFileSync(englishMessagesPath, `${JSON.stringify(englishMessages, null, "\t")}\n`);
+
 fs.rmSync(path.join(targetDir, "icons"), { recursive: true, force: true });
 fs.copyFileSync(
   path.join(projectDir, "upstream", "obsidian-clipper", "LICENSE"),

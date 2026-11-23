@@ -26,6 +26,16 @@ module.exports = (env, argv) => {
       ),
     };
 
+    config.module = config.module ?? {};
+    config.module.rules = [
+      {
+        test: /[\\/]src[\\/]background\.ts$/,
+        enforce: "pre",
+        use: path.join(__dirname, "..", "extension", "android-background-loader.cjs"),
+      },
+      ...(config.module.rules ?? []),
+    ];
+
     for (const rule of config.module?.rules ?? []) {
       for (const loader of Array.isArray(rule.use) ? rule.use : [rule.use]) {
         if (

@@ -30,6 +30,7 @@ public final class ClipperApplication extends Application {
         }
         GeckoRuntimeSettings settings = new GeckoRuntimeSettings.Builder()
                 .remoteDebuggingEnabled(true)
+                .consoleOutput(BuildConfig.DEBUG)
                 .build();
         runtime = GeckoRuntime.create(this, settings);
         runtime.warmUp();
