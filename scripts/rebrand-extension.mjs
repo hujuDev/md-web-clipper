@@ -67,6 +67,49 @@ const visit = (directory) => {
 };
 visit(targetDir);
 
+// The Obsidian logo is a trademark, which the MIT licence doesn't cover.
+// Settings, highlights and the reader's "Add to Obsidian" button draw it as
+// the same three SVG paths in a 0 0 256 256 viewBox; swap them for the app's
+// paper clip (Material Icons "attach_file", Apache 2.0) scaled to that box.
+const obsidianLogoPaths =
+  /<path(?: class="purple")? d="M94\.82 149\.44[^"]*"\/><path(?: class="purple")? d="m82\.9 240\.79[^"]*"\/><path(?: class="purple")? d="M201\.87 197\.76[^"]*"\/>/g;
+const paperClip =
+  '<g transform="scale(10.6667) rotate(-22 12 12)"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5c0-1.38 1.12-2.5 2.5-2.5s2.5 1.12 2.5 2.5v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></g>';
+let replacedLogos = 0;
+const logoLeftIn = [];
+const replaceLogos = (directory) => {
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const filePath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      replaceLogos(filePath);
+      continue;
+    }
+    if (!textExtensions.has(path.extname(entry.name))) {
+      continue;
+    }
+    const original = fs.readFileSync(filePath, "utf8");
+    const replaced = original.replace(obsidianLogoPaths, () => {
+      replacedLogos += 1;
+      return paperClip;
+    });
+    if (replaced !== original) {
+      fs.writeFileSync(filePath, replaced);
+    }
+    if (replaced.includes("M94.82 149.44")) {
+      logoLeftIn.push(path.relative(targetDir, filePath));
+    }
+  }
+};
+replaceLogos(targetDir);
+// settings.html ×2, highlights.html ×2, the reader button ×1 (in each script
+// that bundles reader.ts). Fail loudly if upstream moves or redraws it.
+if (logoLeftIn.length > 0 || replacedLogos < 5) {
+  throw new Error(
+    `Obsidian logo replacement incomplete: replaced ${replacedLogos}, still in ${logoLeftIn.join(", ") || "none"}`,
+  );
+}
+console.log(`Replaced ${replacedLogos} Obsidian logos with the paper clip`);
+
 // Upstream calls showError('failedToToggleHighlighter') without defining the
 // message, so the popup shows the raw key. Add an English fallback.
 const englishMessagesPath = path.join(targetDir, "_locales", "en", "messages.json");

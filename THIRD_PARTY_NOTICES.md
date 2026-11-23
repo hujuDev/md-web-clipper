@@ -10,6 +10,8 @@ The upstream license is copied into the generated WebExtension as
 `UPSTREAM_LICENSE.txt`.
 
 This prototype is unofficial and is not affiliated with or endorsed by
-Obsidian. The generated extension removes the upstream application icons and
-uses a distinct extension name and identifier.
+Obsidian. The generated extension removes the upstream application icons,
+replaces the Obsidian logo in the settings, highlights and reader pages with a
+paper clip (Material Icons "attach_file", Apache 2.0), and uses a distinct
+extension name and identifier.
 
