@@ -38,6 +38,7 @@ import org.mozilla.geckoview.AllowOrDeny;
 import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
+import org.mozilla.geckoview.WebRequestError;
 import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.WebExtension;
 
@@ -108,6 +109,10 @@ public final class MainActivity extends ComponentActivity implements
     private ClipNavigationCoordinator navigation;
     private ClipHistoryRepository historyRepository;
     private String currentHistoryEntryId;
+    /** Generation of the latest load the user typed or pasted, else -1. */
+    private long typedLoadGeneration = -1;
+    /** Generation whose load failed because the host doesn't exist, else -1. */
+    private long unknownHostGeneration = -1;
     private String currentPageTitle;
     private ClipContext pendingPopupContext;
     private ClipContext activePopupContext;
@@ -879,6 +884,20 @@ public final class MainActivity extends ComponentActivity implements
             }
 
             @Override
+            public GeckoResult<String> onLoadError(
+                    GeckoSession source,
+                    String uri,
+                    WebRequestError error
+            ) {
+                if (error != null
+                        && error.code == WebRequestError.ERROR_UNKNOWN_HOST
+                        && isCurrentPageCallback(source, generation)) {
+                    unknownHostGeneration = generation;
+                }
+                return null;
+            }
+
+            @Override
             public void onCanGoBack(GeckoSession source, boolean value) {
                 if (isCurrentPageCallback(source, generation)) {
                     canGoBack = value;
@@ -961,6 +980,10 @@ public final class MainActivity extends ComponentActivity implements
                                 getString(R.string.status_ready),
                                 R.color.clipper_text_muted
                         );
+                    } else if (unknownHostGeneration == generation
+                            && isNetworkConnected()) {
+                        handleUnknownHost(generation);
+                        return;
                     } else {
                         showBrowserState(
                                 R.string.state_failed_title,
@@ -1377,6 +1400,7 @@ public final class MainActivity extends ComponentActivity implements
         addressInput.clearFocus();
         setAddressText(url);
         loadPage(PageLoadRequest.recorded(url, false, Origin.TYPED));
+        typedLoadGeneration = navigation.currentGeneration();
     }
 
     /** Loads the link on the clipboard and opens the clipper, like a share would. */
@@ -1394,6 +1418,51 @@ public final class MainActivity extends ComponentActivity implements
         addressInput.clearFocus();
         setAddressText(url);
         loadPage(PageLoadRequest.recorded(url, true, Origin.TYPED));
+        typedLoadGeneration = navigation.currentGeneration();
+    }
+
+    /**
+     * The address has no website behind it (DNS found nothing while online).
+     * A typed or pasted address was most likely not a link at all: drop its
+     * history entry, go back home and say so briefly. Anything else (a share,
+     * a history entry) keeps the page state, without a pointless Retry.
+     */
+    private void handleUnknownHost(long generation) {
+        String host = Uri.parse(navigation.currentUrl()).getHost();
+        String shown = host != null ? host : navigation.currentUrl();
+        if (typedLoadGeneration == generation) {
+            String entryId = currentHistoryEntryId;
+            if (entryId != null) {
+                historyRepository.delete(entryId);
+            }
+            Toast.makeText(
+                    this,
+                    getString(R.string.no_site_toast, shown),
+                    Toast.LENGTH_LONG
+            ).show();
+            showStartPage();
+            return;
+        }
+        showBrowserState(
+                R.string.state_no_site_title,
+                R.string.state_no_site_message,
+                false,
+                false
+        );
+        setStatus(getString(R.string.status_failed), R.color.clipper_error);
+        updateClipButton();
+    }
+
+    private boolean isNetworkConnected() {
+        android.net.ConnectivityManager connectivity =
+                getSystemService(android.net.ConnectivityManager.class);
+        if (connectivity == null) {
+            return true;
+        }
+        android.net.NetworkCapabilities capabilities =
+                connectivity.getNetworkCapabilities(connectivity.getActiveNetwork());
+        return capabilities != null && capabilities.hasCapability(
+                android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
     }
 
     private void refreshCurrentPage() {

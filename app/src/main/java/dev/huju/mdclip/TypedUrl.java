@@ -25,8 +25,23 @@ final class TypedUrl {
             return null; // another scheme, e.g. ftp: or javascript:
         } else {
             url = "https://" + text;
+            // Without a scheme, ask for a real-looking domain so text like
+            // "v1.2" or "3.14" isn't loaded as a website.
+            if (!hasPlausibleHost(url) || !hasNamedDomainOrIp(url)) {
+                return null;
+            }
         }
         return hasPlausibleHost(url) ? url : null;
+    }
+
+    /** A top-level domain of 2+ letters ("example.com"), or an IPv4 address. */
+    private static boolean hasNamedDomainOrIp(String url) {
+        String host = URI.create(url).getHost();
+        if (host.matches("\\d{1,3}(\\.\\d{1,3}){3}")) {
+            return true;
+        }
+        String topLevel = host.substring(host.lastIndexOf('.') + 1);
+        return topLevel.length() >= 2 && topLevel.chars().allMatch(Character::isLetter);
     }
 
     /** The first link in clipboard text, else the whole text if it is an address. */

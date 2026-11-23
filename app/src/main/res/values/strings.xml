@@ -27,6 +27,9 @@
     <string name="state_restoring_message">Gecko released this page while another app was open. Reconnecting now…</string>
     <string name="state_failed_title">Couldn’t load this page</string>
     <string name="state_failed_message">Check the connection, then try the page again.</string>
+    <string name="state_no_site_title">No website at this address</string>
+    <string name="state_no_site_message">Check the link for typos.</string>
+    <string name="no_site_toast">No website found at %1$s</string>
     <string name="status_loading">Loading page…</string>
     <string name="status_ready">Page ready</string>
     <string name="status_clipper_ready">Clipper ready</string>
