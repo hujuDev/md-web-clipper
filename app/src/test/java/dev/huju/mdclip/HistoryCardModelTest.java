@@ -113,4 +113,32 @@ public final class HistoryCardModelTest {
         assertEquals(9_000, HistoryCardModel.activityTime(sentLater));
         assertEquals(5_000, HistoryCardModel.activityTime(receivedOnly));
     }
+
+    @Test
+    public void missingNoteThatWasSavedWasRemoved() {
+        assertEquals(
+                HistoryCardModel.MissingNote.REMOVED,
+                HistoryCardModel.missingNote(saved(), NotePresence.MISSING)
+        );
+    }
+
+    @Test
+    public void missingNoteThatWasNeverSavedNeverArrived() {
+        assertEquals(
+                HistoryCardModel.MissingNote.NEVER_ARRIVED,
+                HistoryCardModel.missingNote(sent(), NotePresence.MISSING)
+        );
+    }
+
+    @Test
+    public void presentOrUnknownNoteIsNotMissing() {
+        assertEquals(
+                HistoryCardModel.MissingNote.NONE,
+                HistoryCardModel.missingNote(sent(), NotePresence.PRESENT)
+        );
+        assertEquals(
+                HistoryCardModel.MissingNote.NONE,
+                HistoryCardModel.missingNote(sent(), NotePresence.UNKNOWN)
+        );
+    }
 }

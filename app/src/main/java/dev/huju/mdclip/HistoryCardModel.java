@@ -36,6 +36,22 @@ final class HistoryCardModel {
         return entry.origin() == Origin.SHARE ? Chip.SHARED : Chip.OPENED;
     }
 
+    /** Why a sent clip's note is missing from the vault, if it is. */
+    enum MissingNote {
+        NONE,
+        /** The note was saved once, so it was deleted, renamed or moved since. */
+        REMOVED,
+        /** The note was never seen in the vault. */
+        NEVER_ARRIVED
+    }
+
+    static MissingNote missingNote(ClipHistoryEntry entry, NotePresence presence) {
+        if (presence != NotePresence.MISSING || !entry.isSent()) {
+            return MissingNote.NONE;
+        }
+        return entry.isSaved() ? MissingNote.REMOVED : MissingNote.NEVER_ARRIVED;
+    }
+
     /** When the entry last changed: saved, else sent, else received. */
     static long activityTime(ClipHistoryEntry entry) {
         if (entry.savedAt() != null) {

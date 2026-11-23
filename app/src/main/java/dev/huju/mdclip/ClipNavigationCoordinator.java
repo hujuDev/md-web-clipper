@@ -169,6 +169,19 @@ final class ClipNavigationCoordinator {
                 && !recoveryNeeded;
     }
 
+    /** Why auto-open is or isn't possible right now, for the log. */
+    String describeAutoOpenState() {
+        return "gen=" + generation
+                + " requested=" + autoClipRequested
+                + " scheduled=" + autoClipScheduled
+                + " eligibleUrl=" + hasClipEligibleUrl()
+                + " loaded=" + pageLoaded
+                + " painted=" + firstContentfulPaint
+                + " actionReady=" + pageActionReady
+                + " hostStarted=" + hostStarted
+                + " recovery=" + recoveryNeeded;
+    }
+
     boolean canClipManually() {
         return hasClipEligibleUrl()
                 && pageLoaded

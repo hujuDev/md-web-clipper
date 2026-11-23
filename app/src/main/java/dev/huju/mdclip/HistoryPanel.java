@@ -2,7 +2,6 @@ package dev.huju.mdclip;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.text.TextUtils;
@@ -222,15 +221,14 @@ final class HistoryPanel extends LinearLayout {
             note.setTextSize(13);
             note.setMaxLines(2);
             note.setEllipsize(TextUtils.TruncateAt.END);
-            // Colour carries the vault state; the strike-through keeps a
-            // missing note distinguishable without relying on colour alone.
+            // Colour carries the vault state; a missing note also gets an
+            // explanation below, so it doesn't rely on colour alone.
             switch (presence) {
                 case PRESENT:
                     note.setTextColor(getContext().getColor(R.color.clipper_success));
                     break;
                 case MISSING:
                     note.setTextColor(getContext().getColor(R.color.clipper_error));
-                    note.setPaintFlags(note.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
                     note.setContentDescription(getContext().getString(
                             R.string.history_note_missing,
                             entry.noteLabel()
@@ -246,6 +244,22 @@ final class HistoryPanel extends LinearLayout {
             );
             noteParams.topMargin = dp(8);
             card.addView(note, noteParams);
+
+            HistoryCardModel.MissingNote missing = HistoryCardModel.missingNote(entry, presence);
+            if (missing != HistoryCardModel.MissingNote.NONE) {
+                TextView hint = new TextView(getContext());
+                hint.setText(missing == HistoryCardModel.MissingNote.REMOVED
+                        ? R.string.history_note_removed
+                        : R.string.history_note_never_arrived);
+                hint.setTextColor(getContext().getColor(R.color.clipper_text_muted));
+                hint.setTextSize(13);
+                LayoutParams hintParams = new LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+                hintParams.topMargin = dp(2);
+                card.addView(hint, hintParams);
+            }
         }
 
         LinearLayout actions = new LinearLayout(getContext());

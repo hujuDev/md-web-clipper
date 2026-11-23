@@ -713,6 +713,7 @@ public final class MainActivity extends ComponentActivity implements
 
             @Override
             public void onPaintStatusReset(GeckoSession source) {
+                Log.d(TAG, "Paint status reset, current=" + isCurrentPageCallback(source, generation));
                 if (isCurrentPageCallback(source, generation)) {
                     navigation.onPaintStatusReset(generation);
                     pageView.coverUntilFirstPaint(
@@ -811,6 +812,7 @@ public final class MainActivity extends ComponentActivity implements
         session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override
             public void onPageStart(GeckoSession source, String url) {
+                Log.d(TAG, "Page start gen=" + generation + " current=" + isCurrentPageCallback(source, generation) + " " + url);
                 if (isCurrentPageCallback(source, generation)) {
                     documentRevision++;
                     currentPageTitle = null;
@@ -854,6 +856,7 @@ public final class MainActivity extends ComponentActivity implements
 
             @Override
             public void onPageStop(GeckoSession source, boolean success) {
+                Log.d(TAG, "Page stop gen=" + generation + " current=" + isCurrentPageCallback(source, generation) + " success=" + success);
                 if (isCurrentPageCallback(source, generation)) {
                     setPageProgress(success ? 100 : 0, false);
                     navigation.onPageLoaded(generation, success);
@@ -1177,7 +1180,7 @@ public final class MainActivity extends ComponentActivity implements
                 + "<main><div class=\"card\">"
                 + "<h1>Clip a web page</h1>"
                 + "<p>Share a link from any app and choose "
-                + "<strong>Clip with MD Web Clipper</strong>, "
+                + "<strong>Clip with Web Clipper</strong>, "
                 + "or tap the paste button below.</p>"
                 + "</div></main>";
         loadPage(PageLoadRequest.preserve(
@@ -1300,7 +1303,11 @@ public final class MainActivity extends ComponentActivity implements
         if (navigation == null || !activityStarted) {
             return;
         }
-        navigation.maybeScheduleAutoOpen(this::openClipper);
+        Log.d(TAG, "Auto-open check: " + navigation.describeAutoOpenState());
+        navigation.maybeScheduleAutoOpen(() -> {
+            Log.d(TAG, "Auto-opening the clipper");
+            openClipper();
+        });
         updateClipButton();
     }
 
