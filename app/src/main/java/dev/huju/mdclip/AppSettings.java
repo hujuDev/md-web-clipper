@@ -9,6 +9,7 @@ final class AppSettings {
     private static final String PREFERENCES = "app_settings";
     private static final String THEME_KEY = "theme";
     private static final String VAULT_FOLDER_KEY = "vault_folder_uri";
+    private static final String AUTO_OPEN_CLIPPER_KEY = "auto_open_clipper";
 
     enum ThemeMode {
         SYSTEM("system"),
@@ -40,6 +41,15 @@ final class AppSettings {
 
     static void setThemeMode(Context context, ThemeMode mode) {
         preferences(context).edit().putString(THEME_KEY, mode.preferenceValue).apply();
+    }
+
+    /** Whether shared and pasted links open the clip view once loaded. */
+    static boolean autoOpenClipper(Context context) {
+        return preferences(context).getBoolean(AUTO_OPEN_CLIPPER_KEY, true);
+    }
+
+    static void setAutoOpenClipper(Context context, boolean enabled) {
+        preferences(context).edit().putBoolean(AUTO_OPEN_CLIPPER_KEY, enabled).apply();
     }
 
     /** The document-tree URI of the vault folder the user granted, or null. */

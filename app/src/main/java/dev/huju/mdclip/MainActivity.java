@@ -156,6 +156,9 @@ public final class MainActivity extends ComponentActivity implements
     private final UnconfirmedClipNotice unconfirmedClipNotice =
             new UnconfirmedClipNotice();
     private final Handler unconfirmedHandler = new Handler(Looper.getMainLooper());
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    /** Loaded by the clipper popup to switch back to the page. */
+    static final String SHOW_PAGE_URI = "webclipper:show-page";
     private final Runnable unconfirmedCheck = this::checkUnconfirmedClip;
     private Surface selectedSurface = Surface.WEBSITE;
     private long documentRevision;
@@ -392,6 +395,7 @@ public final class MainActivity extends ComponentActivity implements
                 BuildConfig.VERSION_NAME,
                 AppSettings.themeMode(this),
                 vaultFolderLabel(AppSettings.vaultFolderUri(this)),
+                AppSettings.autoOpenClipper(this),
                 new SettingsPanel.Listener() {
                     @Override
                     public void onClose() {
@@ -420,6 +424,11 @@ public final class MainActivity extends ComponentActivity implements
                     @Override
                     public void onOpenClipperSettings() {
                         openClipperSettings();
+                    }
+
+                    @Override
+                    public void onAutoOpenClipperChanged(boolean enabled) {
+                        AppSettings.setAutoOpenClipper(MainActivity.this, enabled);
                     }
                 }
         );
@@ -742,6 +751,15 @@ public final class MainActivity extends ComponentActivity implements
             long generation,
             ClipContext clipContext
     ) {
+        return createSession(isPrimaryPage, generation, clipContext, true);
+    }
+
+    private GeckoSession createSession(
+            boolean isPrimaryPage,
+            long generation,
+            ClipContext clipContext,
+            boolean open
+    ) {
         GeckoSession session = new GeckoSession();
         if (clipContext != null) {
             sessionClipContexts.put(session, clipContext);
@@ -832,6 +850,14 @@ public final class MainActivity extends ComponentActivity implements
                     GeckoSession source,
                 LoadRequest request
             ) {
+                if (SHOW_PAGE_URI.equals(request.uri)) {
+                    // The clipper's reader and highlighter buttons ask to
+                    // show the page (see extension/android-source-loader.cjs).
+                    if (source == popupSession) {
+                        runOnUiThread(MainActivity.this::selectWebsiteSurface);
+                    }
+                    return GeckoResult.deny();
+                }
                 if (request.uri != null && request.uri.startsWith(HomePage.SCHEME)) {
                     String uri = request.uri;
                     runOnUiThread(() -> handleHomeAction(uri));
@@ -909,11 +935,9 @@ public final class MainActivity extends ComponentActivity implements
                     GeckoSession source,
                     String uri
             ) {
-                GeckoSession child = createDetachedSession(
-                        contextForSession(source)
+                return GeckoResult.fromValue(
+                        createPendingPopupSession(contextForSession(source))
                 );
-                showSessionInPopup(child);
-                return GeckoResult.fromValue(child);
             }
         });
         session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
@@ -1001,7 +1025,9 @@ public final class MainActivity extends ComponentActivity implements
                 }
             }
         });
-        session.open(runtime);
+        if (open) {
+            session.open(runtime);
+        }
         return session;
     }
 
@@ -1061,6 +1087,38 @@ public final class MainActivity extends ComponentActivity implements
         if (session != null && session.isOpen()) {
             session.close();
         }
+    }
+
+    /**
+     * A session for GeckoView to open itself (tabs.create, window.open).
+     * GeckoView requires it unopened, and fails the request otherwise
+     * ("tabs.create is not supported"). Shown in the popup once Gecko has
+     * opened it.
+     */
+    private GeckoSession createPendingPopupSession(ClipContext clipContext) {
+        GeckoSession session = createSession(false, -1, clipContext, false);
+        detachedSessions.add(session);
+        showPopupSessionWhenOpen(session, 0);
+        return session;
+    }
+
+    private void showPopupSessionWhenOpen(GeckoSession session, int attempt) {
+        uiHandler.postDelayed(() -> {
+            if (destroying || !detachedSessions.contains(session)) {
+                return;
+            }
+            if (session.isOpen()) {
+                if (clipperExtension != null) {
+                    registerSessionDelegates(session);
+                }
+                showSessionInPopup(session);
+            } else if (attempt < 100) {
+                showPopupSessionWhenOpen(session, attempt + 1);
+            } else {
+                Log.w(TAG, "A new tab was never opened by Gecko");
+                detachedSessions.remove(session);
+            }
+        }, 30);
     }
 
     private GeckoSession createDetachedSession(ClipContext clipContext) {
@@ -1501,7 +1559,7 @@ public final class MainActivity extends ComponentActivity implements
         currentPageTitle = historyBinding.title();
         long generation = navigation.beginNavigation(
                 url,
-                request.autoClipRequested()
+                request.autoClipRequested() && AppSettings.autoOpenClipper(this)
         );
         pageAction = null;
         canGoBack = false;
@@ -2085,9 +2143,7 @@ public final class MainActivity extends ComponentActivity implements
         ClipContext clipContext = activePopupContext != null
                 ? activePopupContext
                 : currentClipContext();
-        GeckoSession session = createDetachedSession(clipContext);
-        showSessionInPopup(session);
-        return GeckoResult.fromValue(session);
+        return GeckoResult.fromValue(createPendingPopupSession(clipContext));
     }
 
     private void pickFiles(String[] mimeTypes, boolean multiple, Consumer<Uri[]> onResult) {

@@ -29,9 +29,9 @@ module.exports = (env, argv) => {
     config.module = config.module ?? {};
     config.module.rules = [
       {
-        test: /[\\/]src[\\/]background\.ts$/,
+        test: /[\\/]src[\\/](background|core[\\/]popup)\.ts$/,
         enforce: "pre",
-        use: path.join(__dirname, "..", "extension", "android-background-loader.cjs"),
+        use: path.join(__dirname, "..", "extension", "android-source-loader.cjs"),
       },
       ...(config.module.rules ?? []),
     ];

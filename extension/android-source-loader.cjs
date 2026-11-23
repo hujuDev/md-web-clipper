@@ -1,0 +1,72 @@
+// Webpack loader that patches upstream sources for the Android wrapper.
+//
+// src/background.ts:
+// Firefox for Android (GeckoView) has no `browser.commands` (keyboard
+// shortcuts) and no `browser.contextMenus`. Upstream registers listeners on
+// both at the top level, so the background script throws halfway through
+// start-up: everything declared after the throw (the highlighter's context
+// menu helper, the action and storage listeners, `initialize()`) never runs.
+// Toggling the highlighter then fails with "failedToToggleHighlighter".
+//
+// src/core/popup.ts: the highlighter and reader buttons return to the page.
+// Upstream closes the popup only when highlighting turns on; in the app the
+// popup covers the page, so both buttons go back to it every time.
+//
+// Each patch must match exactly once so an upstream update fails the build
+// instead of silently dropping a fix.
+const backgroundPatches = [
+  [
+    "browser.commands.onCommand.addListener(",
+    "browser.commands?.onCommand.addListener(",
+  ],
+  [
+    "browser.contextMenus.onClicked.addListener(",
+    "browser.contextMenus?.onClicked.addListener(",
+  ],
+  [
+    "\t\tawait browser.contextMenus.removeAll();",
+    "\t\tif (!browser.contextMenus) return;\n\t\tawait browser.contextMenus.removeAll();",
+  ],
+  // The app opens the clipper through the toolbar action's popup. An
+  // "embedded" or "reader" open behaviour imported from desktop settings
+  // would clear that popup, so the wrapper always keeps it.
+  [
+    "\tcurrentOpenBehavior = openBehavior;",
+    "\topenBehavior = 'popup';\n\tcurrentOpenBehavior = openBehavior;",
+  ],
+];
+
+// Gecko ignores window.close() in the popup ("Scripts may only close windows
+// that were opened by a script"), so these buttons load a link the app
+// intercepts (MainActivity.SHOW_PAGE_URI) to switch back to the page.
+const SHOW_PAGE = "window.location.href = 'webclipper:show-page'";
+const popupPatches = [
+  [
+    "\t\t\tif (isNowActive && !isSidePanel && !isIframe) {\n\t\t\t\tsetTimeout(() => window.close(), 50);",
+    `\t\t\tif (!isSidePanel && !isIframe) {\n\t\t\t\tsetTimeout(() => { ${SHOW_PAGE}; }, 50);`,
+  ],
+  [
+    "\t\tif (!isSidePanel && !isIframe) {\n\t\t\twindow.close();\n\t\t}\n\t} catch (error) {\n\t\tconsole.error('Error toggling reader mode:'",
+    `\t\tif (!isSidePanel && !isIframe) {\n\t\t\t${SHOW_PAGE};\n\t\t}\n\t} catch (error) {\n\t\tconsole.error('Error toggling reader mode:'`,
+  ],
+];
+
+module.exports = function androidSourceLoader(source) {
+  const file = this.resourcePath.replaceAll("\\", "/");
+  const patches = file.endsWith("/src/background.ts")
+    ? backgroundPatches
+    : file.endsWith("/src/core/popup.ts")
+      ? popupPatches
+      : [];
+  let patched = source;
+  for (const [from, to] of patches) {
+    const count = patched.split(from).length - 1;
+    if (count !== 1) {
+      throw new Error(
+        `android-source-loader: expected 1 match for ${JSON.stringify(from)}, found ${count}`,
+      );
+    }
+    patched = patched.replace(from, to);
+  }
+  return patched;
+};

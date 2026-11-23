@@ -99,6 +99,8 @@
     <string name="settings_clipper_section">Clipper</string>
     <string name="settings_clipper_title">Templates and clipper settings</string>
     <string name="settings_clipper_summary">Templates, properties, vault name</string>
+    <string name="settings_auto_open_title">Open the clip view automatically</string>
+    <string name="settings_auto_open_summary">When a shared or pasted link has loaded. Turn off to see the page first.</string>
     <string name="settings_clipper_open">Open clipper settings</string>
     <string name="clipper_settings_unavailable">The clipper is still starting. Try again in a moment.</string>
     <string name="download_saved">File saved</string>

@@ -26,6 +26,8 @@ final class SettingsPanel extends LinearLayout {
         void onClearVaultFolder();
 
         void onOpenClipperSettings();
+
+        void onAutoOpenClipperChanged(boolean enabled);
     }
 
     private final Listener listener;
@@ -33,6 +35,7 @@ final class SettingsPanel extends LinearLayout {
     private final Ui.Header header;
     private final LinearLayout content;
     private AppSettings.ThemeMode themeMode;
+    private boolean autoOpenClipper;
     private String vaultFolderLabel;
     private boolean showingAbout;
 
@@ -41,9 +44,11 @@ final class SettingsPanel extends LinearLayout {
             String versionName,
             AppSettings.ThemeMode themeMode,
             String vaultFolderLabel,
+            boolean autoOpenClipper,
             Listener listener
     ) {
         super(context);
+        this.autoOpenClipper = autoOpenClipper;
         this.vaultFolderLabel = vaultFolderLabel;
         this.versionName = versionName;
         this.themeMode = themeMode;
@@ -87,6 +92,16 @@ final class SettingsPanel extends LinearLayout {
                 getContext().getString(R.string.settings_clipper_title),
                 getContext().getString(R.string.settings_clipper_summary),
                 view -> listener.onOpenClipperSettings()
+        ));
+        content.addView(Ui.divider(getContext(), 20));
+        content.addView(switchRow(
+                getContext().getString(R.string.settings_auto_open_title),
+                getContext().getString(R.string.settings_auto_open_summary),
+                autoOpenClipper,
+                enabled -> {
+                    autoOpenClipper = enabled;
+                    listener.onAutoOpenClipperChanged(enabled);
+                }
         ));
 
         content.addView(Ui.sectionLabel(getContext(),
@@ -157,6 +172,48 @@ final class SettingsPanel extends LinearLayout {
     void focusForAccessibility() {
         header.back.requestFocus();
         header.back.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED);
+    }
+
+    /** A two-line row with an on/off switch; tapping anywhere toggles it. */
+    private View switchRow(
+            String title,
+            String subtitle,
+            boolean checked,
+            java.util.function.Consumer<Boolean> onChange
+    ) {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(64));
+        row.setPadding(dp(20), dp(10), dp(14), dp(10));
+        row.setBackgroundResource(R.drawable.bg_row);
+
+        LinearLayout text = new LinearLayout(getContext());
+        text.setOrientation(VERTICAL);
+        row.addView(text, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        text.addView(Ui.text(getContext(), title, 16, R.color.clipper_text));
+        TextView subtitleView = Ui.text(getContext(), subtitle, 13, R.color.clipper_text_muted);
+        LayoutParams subtitleParams = new LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        subtitleParams.topMargin = dp(2);
+        text.addView(subtitleView, subtitleParams);
+
+        android.widget.Switch toggle = new android.widget.Switch(getContext());
+        toggle.setChecked(checked);
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        toggle.setThumbTintList(new android.content.res.ColorStateList(states, new int[]{
+                getContext().getColor(R.color.clipper_primary),
+                getContext().getColor(R.color.clipper_text_muted)}));
+        toggle.setTrackTintList(new android.content.res.ColorStateList(states, new int[]{
+                getContext().getColor(R.color.clipper_primary),
+                getContext().getColor(R.color.clipper_border_strong)}));
+        toggle.setContentDescription(title);
+        toggle.setOnCheckedChangeListener((button, isChecked) -> onChange.accept(isChecked));
+        LayoutParams toggleParams = new LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        toggleParams.setMarginStart(dp(12));
+        row.addView(toggle, toggleParams);
+        row.setOnClickListener(view -> toggle.toggle());
+        return row;
     }
 
     /** A tappable two-line row with a chevron. */
