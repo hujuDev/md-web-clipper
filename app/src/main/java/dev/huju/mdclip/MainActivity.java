@@ -737,6 +737,16 @@ public final class MainActivity extends ComponentActivity implements
         }
     }
 
+    /** Fetches /favicon.ico for listed sites that have no icon yet (older history). */
+    private void backfillFavicons(List<ClipHistoryEntry> entries) {
+        for (ClipHistoryEntry entry : entries) {
+            String host = HistoryCardModel.host(HistoryCardModel.displayUrl(entry));
+            if (favicons.get(host) == null && favicons.needsFetch(host)) {
+                favicons.fetch(host, null, this::onFaviconSaved);
+            }
+        }
+    }
+
     private void onFaviconSaved() {
         if (historyPanel != null && historyPanel.getVisibility() == View.VISIBLE) {
             renderHistory();
@@ -2266,6 +2276,7 @@ public final class MainActivity extends ComponentActivity implements
     private void renderHistory() {
         List<ClipHistoryEntry> entries = historyRepository.entries();
         historyPanel.render(entries);
+        backfillFavicons(entries);
         notePresence.refresh(entries, () -> {
             if (historyPanel.getVisibility() == View.VISIBLE) {
                 historyPanel.render(historyRepository.entries());

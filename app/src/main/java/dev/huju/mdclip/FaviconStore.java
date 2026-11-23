@@ -42,6 +42,8 @@ final class FaviconStore {
     private final Map<String, Bitmap> memory = new HashMap<>();
     private final Set<String> missing = new HashSet<>();
     private final Set<String> inFlight = new HashSet<>();
+    /** Hosts whose icon could not be fetched this session; not retried. */
+    private final Set<String> failed = new HashSet<>();
 
     FaviconStore(Context context) {
         directory = new File(context.getFilesDir(), "favicons");
@@ -81,7 +83,7 @@ final class FaviconStore {
     /** Whether the host's icon is missing or old enough to fetch again. */
     boolean needsFetch(String host) {
         String key = key(host);
-        if (key == null || inFlight.contains(key)) {
+        if (key == null || inFlight.contains(key) || failed.contains(key)) {
             return false;
         }
         File file = file(key);
@@ -115,6 +117,9 @@ final class FaviconStore {
             Bitmap saved = icon != null ? save(key, icon) : null;
             mainThread.post(() -> {
                 inFlight.remove(key);
+                if (saved == null) {
+                    failed.add(key);
+                }
                 if (saved != null) {
                     memory.put(key, saved);
                     missing.remove(key);
