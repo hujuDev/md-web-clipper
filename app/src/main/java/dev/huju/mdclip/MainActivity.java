@@ -86,6 +86,12 @@ public final class MainActivity extends ComponentActivity implements
     private GeckoView popupView;
     private SwipeRefreshLayout pageRefresh;
     private View popupContainer;
+    /** Back bar above extension pages shown in the popup, such as clipper settings. */
+    private Ui.Header popupHeader;
+    /** The popup shows an extension page (settings…) rather than the clipper. */
+    private boolean popupIsAuxiliary;
+    /** That page was opened from the clip view, so closing it reopens the clipper. */
+    private boolean auxiliaryReturnsToClip;
     private EditText addressInput;
     private ImageButton pasteButton;
     /** Toolbar buttons hidden while the address bar is being edited. */
@@ -703,20 +709,51 @@ public final class MainActivity extends ComponentActivity implements
     }
 
     private View createPopupContainer() {
-        FrameLayout panel = new FrameLayout(this);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundColor(getColor(R.color.clipper_surface));
         panel.setElevation(dp(16));
 
+        popupHeader = Ui.header(this, R.string.popup_back_to_clipper, view -> closeAuxiliaryPopup());
+        popupHeader.view.setVisibility(View.GONE);
+        panel.addView(popupHeader.view, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+
+        FrameLayout content = new FrameLayout(this);
         popupView = new GeckoView(this);
         popupView.setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW);
-        panel.addView(
+        content.addView(
                 popupView,
                 new FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                 )
         );
+        panel.addView(content, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
         return panel;
+    }
+
+    private void setPopupAuxiliary(boolean auxiliary, boolean returnsToClip) {
+        popupIsAuxiliary = auxiliary;
+        auxiliaryReturnsToClip = auxiliary && returnsToClip;
+        if (popupHeader != null) {
+            popupHeader.title.setText(auxiliaryReturnsToClip
+                    ? R.string.popup_back_to_clipper
+                    : R.string.action_back);
+            popupHeader.view.setVisibility(auxiliary ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    /** Leaves an extension page; back to a fresh clipper if it came from one. */
+    private void closeAuxiliaryPopup() {
+        boolean reopenClipper = auxiliaryReturnsToClip;
+        discardPopup();
+        if (reopenClipper) {
+            openClipper();
+        }
     }
 
     private Button primaryButton(String label) {
@@ -1624,6 +1661,10 @@ public final class MainActivity extends ComponentActivity implements
     private void openClipper() {
         hideHistory();
         hideSettings();
+        if (popupIsAuxiliary) {
+            // The Clip button means the clipper, not a settings page left open.
+            discardPopup();
+        }
         if (isPopupReady()) {
             selectedSurface = Surface.CLIP;
             setStatus(getString(R.string.status_clipper_open), R.color.clipper_success);
@@ -1829,14 +1870,20 @@ public final class MainActivity extends ComponentActivity implements
         return GeckoResult.fromValue(popupSession);
     }
 
+    /** Shows an extension page (settings, new tab) in place of the clipper. */
     private void showSessionInPopup(GeckoSession session) {
+        boolean fromClip = auxiliaryReturnsToClip
+                || (!popupIsAuxiliary && popupSession != null
+                        && selectedSurface == Surface.CLIP);
         attachSessionToPopup(session, true);
+        setPopupAuxiliary(true, fromClip);
     }
 
     private void attachSessionToPopup(GeckoSession session, boolean show) {
         if (show) {
             hideHistory();
         }
+        setPopupAuxiliary(false, false);
         ClipContext sessionContext = sessionClipContexts.get(session);
         GeckoSession attached = popupView.getSession();
         if (attached != session) {
@@ -1857,6 +1904,7 @@ public final class MainActivity extends ComponentActivity implements
     }
 
     private void releasePopupSession() {
+        setPopupAuxiliary(false, false);
         if (popupContainer != null) {
             popupContainer.setVisibility(View.GONE);
         }
@@ -2653,6 +2701,8 @@ public final class MainActivity extends ComponentActivity implements
             }
         } else if (historyPanel.getVisibility() == View.VISIBLE) {
             hideHistory();
+        } else if (selectedSurface == Surface.CLIP && popupIsAuxiliary) {
+            closeAuxiliaryPopup();
         } else if (selectedSurface == Surface.CLIP) {
             selectWebsiteSurface();
         } else if (pageSession != null && pageSession.isOpen() && canGoBack) {

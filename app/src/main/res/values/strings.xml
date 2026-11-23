@@ -4,6 +4,7 @@
     <string name="launcher_label">Web Clipper</string>
     <string name="share_target_label">Clip with Web Clipper</string>
     <string name="action_back">Back</string>
+    <string name="popup_back_to_clipper">Back to clipper</string>
     <string name="action_paste">Paste link</string>
     <string name="paste_no_link">The clipboard has no web link</string>
     <string name="address_invalid">Enter a web address like example.com</string>
