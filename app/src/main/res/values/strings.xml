@@ -50,7 +50,8 @@
     <string name="history_row_opened">Opened</string>
     <string name="history_row_removed">Deleted or renamed</string>
     <string name="history_row_never_arrived">Not saved in Obsidian</string>
-    <string name="history_open_note">Note</string>
+    <string name="history_open_note">Open note</string>
+    <string name="history_open_note_description">Open the note in Obsidian</string>
     <string name="history_delete_hint">Tap an entry to open the page. Long-press to delete it.</string>
     <string name="history_empty_title">No history yet</string>
     <string name="history_empty_message">Share a web page with Web Clipper. It will appear here before you send it to Obsidian.</string>

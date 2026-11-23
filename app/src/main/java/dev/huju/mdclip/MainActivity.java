@@ -109,6 +109,7 @@ public final class MainActivity extends ComponentActivity implements
     /** Generation the "open in reading view" setting already switched, else -1. */
     private long autoReaderGeneration = -1;
     private static final String NATIVE_APP = "webclipper";
+    private FaviconStore favicons;
     private ImageButton historyButton;
     private ImageButton settingsButton;
     private HistoryPanel historyPanel;
@@ -207,6 +208,7 @@ public final class MainActivity extends ComponentActivity implements
         webPrompts = new WebPrompts(this, this::pickFiles);
         historyRepository = ClipHistoryRepositories.create(this);
         notePresence = new NotePresenceTracker(this, historyRepository);
+        favicons = new FaviconStore(this);
         if (savedInstanceState != null) {
             currentHistoryEntryId = savedInstanceState.getString(
                     STATE_HISTORY_ENTRY_ID
@@ -398,6 +400,7 @@ public final class MainActivity extends ComponentActivity implements
             }
         });
         historyPanel.setPresenceLookup(notePresence::presence);
+        historyPanel.setFaviconLookup(favicons::get);
         historyPanel.setVisibility(View.GONE);
         browserFrame.addView(
                 historyPanel,
@@ -715,7 +718,36 @@ public final class MainActivity extends ComponentActivity implements
         postToClipper("setReader", Boolean.TRUE);
     }
 
+    /** Stores the site's icon for history, once per host every couple of weeks. */
+    private void maybeFetchFavicon() {
+        String url = navigation != null ? navigation.currentUrl() : null;
+        if (!isWebUrl(url)) {
+            return;
+        }
+        String host = HistoryCardModel.host(url);
+        if (!favicons.needsFetch(host)) {
+            return;
+        }
+        if (clipperPort != null) {
+            // The clipper reads the page's own icon link; the reply arrives
+            // as a "favicon" message.
+            postToClipper("getFavicon", null, host);
+        } else {
+            favicons.fetch(host, null, this::onFaviconSaved);
+        }
+    }
+
+    private void onFaviconSaved() {
+        if (historyPanel != null && historyPanel.getVisibility() == View.VISIBLE) {
+            renderHistory();
+        }
+    }
+
     private void postToClipper(String action, Boolean enabled) {
+        postToClipper(action, enabled, null);
+    }
+
+    private void postToClipper(String action, Boolean enabled, String host) {
         if (clipperPort == null) {
             return;
         }
@@ -724,6 +756,9 @@ public final class MainActivity extends ComponentActivity implements
             message.put("action", action);
             if (enabled != null) {
                 message.put("enabled", enabled.booleanValue());
+            }
+            if (host != null) {
+                message.put("host", host);
             }
             clipperPort.postMessage(message);
         } catch (org.json.JSONException | RuntimeException error) {
@@ -738,6 +773,12 @@ public final class MainActivity extends ComponentActivity implements
                 return;
             }
             org.json.JSONObject state = (org.json.JSONObject) message;
+            if ("favicon".equals(state.optString("type"))) {
+                String host = state.optString("host", null);
+                String iconUrl = state.isNull("iconUrl") ? null : state.optString("iconUrl", null);
+                runOnUiThread(() -> favicons.fetch(host, iconUrl, MainActivity.this::onFaviconSaved));
+                return;
+            }
             if (!"state".equals(state.optString("type"))) {
                 return;
             }
@@ -1206,6 +1247,7 @@ public final class MainActivity extends ComponentActivity implements
                     finishPageRefresh(generation);
                     if (success) {
                         requestPageToolsState();
+                        maybeFetchFavicon();
                         maybeOpenInReader(generation);
                         // Some WebExtensions expose only a default browser
                         // action. It is safe to use after this fresh tab has
@@ -1586,7 +1628,7 @@ public final class MainActivity extends ComponentActivity implements
             boolean canOpenNote = presence.canOpenNote()
                     && entry.openUri() != null
                     && !entry.openUri().isBlank();
-            items.add(new HomePage.Item(
+            HomePage.Item item = new HomePage.Item(
                     entry.id(),
                     title,
                     host,
@@ -1600,7 +1642,9 @@ public final class MainActivity extends ComponentActivity implements
                             android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE
                     ).toString(),
                     canOpenNote
-            ));
+            );
+            item.iconDataUri = favicons.dataUri(host);
+            items.add(item);
         }
         return items;
     }

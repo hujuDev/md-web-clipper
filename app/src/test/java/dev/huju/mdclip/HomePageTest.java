@@ -43,6 +43,20 @@ public final class HomePageTest {
     }
 
     @Test
+    public void siteIconReplacesTheInitialOnlyForPngDataUris() {
+        HomePage.Item withIcon = item(false);
+        withIcon.iconDataUri = "data:image/png;base64,iVBORw0KGgo=";
+        assertTrue(HomePage.html(HomePage.Theme.of(false), List.of(withIcon))
+                .contains("<img alt=\"\" src=\"data:image/png;base64,iVBORw0KGgo=\">"));
+
+        HomePage.Item hostile = item(false);
+        hostile.iconDataUri = "javascript:alert(1)\"><script>";
+        String html = HomePage.html(HomePage.Theme.of(false), List.of(hostile));
+        assertFalse(html.contains("<img"));
+        assertFalse(html.contains("javascript:"));
+    }
+
+    @Test
     public void parsesActionsAndRejectsOthers() {
         assertEquals(HomePage.Action.Kind.HISTORY,
                 HomePage.parseAction("webclipper:history").kind);

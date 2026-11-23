@@ -15,6 +15,10 @@ import java.util.List;
  */
 final class HomePage {
     static final String SCHEME = "webclipper:";
+    /** Material Icons "description" (Apache 2.0), matching the native Open note pill. */
+    private static final String NOTE_ICON = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">"
+            + "<path d=\"M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6z"
+            + "m2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z\"/></svg>";
 
     /** One recent history row, already formatted for display. */
     static final class Item {
@@ -26,6 +30,8 @@ final class HomePage {
         final String statusColor;
         final String time;
         final boolean canOpenNote;
+        /** The site icon as a data:image/png URI, or null for the initial. */
+        String iconDataUri;
 
         Item(
                 String entryId,
@@ -127,9 +133,12 @@ final class HomePage {
                 .append("text-overflow:ellipsis}")
                 .append(".meta{font-size:13px;color:").append(theme.muted)
                 .append(";margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}")
-                .append(".note{flex:none;padding:0 20px 0 12px;align-self:stretch;display:flex;")
-                .append("align-items:center;text-decoration:none;font-size:14px;font-weight:500;color:")
-                .append(theme.accent).append('}')
+                .append(".note{flex:none;margin:0 16px 0 8px;height:32px;padding:0 12px 0 10px;")
+                .append("border-radius:16px;display:flex;gap:5px;align-items:center;")
+                .append("text-decoration:none;font-size:13px;font-weight:500;color:")
+                .append(theme.accent).append(";border:1px solid ").append(theme.border).append('}')
+                .append(".note svg{width:16px;height:16px;fill:currentColor}")
+                .append(".badge img{width:22px;height:22px;display:block}")
                 .append(".all{display:block;text-align:center;margin-top:14px;padding:12px;")
                 .append("font-size:15px;font-weight:500;color:").append(theme.accent)
                 .append(";text-decoration:none}")
@@ -145,7 +154,7 @@ final class HomePage {
                 String id = encode(item.entryId);
                 html.append("<div class=\"row\"><a class=\"open\" href=\"").append(SCHEME)
                         .append("open-page?id=").append(id).append("\">")
-                        .append("<span class=\"badge\">").append(escape(item.initial))
+                        .append("<span class=\"badge\">").append(badge(item))
                         .append("</span><span class=\"main\"><span class=\"title\">")
                         .append(escape(item.title)).append("</span><span class=\"meta\">")
                         .append("<span style=\"color:").append(escape(item.statusColor))
@@ -154,8 +163,9 @@ final class HomePage {
                         .append(" &middot; ").append(escape(item.host))
                         .append("</span></span></a>");
                 if (item.canOpenNote) {
-                    html.append("<a class=\"note\" href=\"").append(SCHEME)
-                            .append("open-note?id=").append(id).append("\">Note</a>");
+                    html.append("<a class=\"note\" aria-label=\"Open the note in Obsidian\" href=\"")
+                            .append(SCHEME).append("open-note?id=").append(id).append("\">")
+                            .append(NOTE_ICON).append("Open note</a>");
                 }
                 html.append("</div>");
             }
@@ -187,6 +197,15 @@ final class HomePage {
         }
         String id = decode(rest.substring(rest.indexOf('=') + 1));
         return id == null || id.isBlank() ? null : new Action(kind, id);
+    }
+
+    /** The site icon when known (only a data:image/png URI is trusted), else the initial. */
+    private static String badge(Item item) {
+        String icon = item.iconDataUri;
+        if (icon != null && icon.matches("data:image/png;base64,[A-Za-z0-9+/=]+")) {
+            return "<img alt=\"\" src=\"" + icon + "\">";
+        }
+        return escape(item.initial);
     }
 
     static String escape(String text) {

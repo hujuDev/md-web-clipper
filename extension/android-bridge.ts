@@ -4,7 +4,9 @@
 // port ("webclipper") and shows their state. Messages from the app:
 //   { action: "getState" | "toggleReader" | "toggleHighlighter" }
 //   { action: "setReader", enabled: boolean }
+//   { action: "getFavicon", host: string }
 // Replies and pushes: { type: "state", reader: boolean, highlighter: boolean }
+//   and { type: "favicon", host: string, iconUrl: string | null }
 let androidPort: any = null;
 let androidRetryDelay = 500;
 
@@ -57,8 +59,40 @@ async function androidToggleReader(tabId: number): Promise<void> {
 	}
 }
 
+// The page's best bitmap icon link (largest declared size; SVG skipped,
+// since the app's decoder can't read it). null when the page declares none.
+async function androidFaviconUrl(tabId: number): Promise<string | null> {
+	try {
+		const results = await browser.scripting.executeScript({
+			target: { tabId },
+			func: () => {
+				const links = Array.from(document.querySelectorAll(
+					'link[rel~="icon"], link[rel="apple-touch-icon"], link[rel="apple-touch-icon-precomposed"]'
+				)) as HTMLLinkElement[];
+				const score = (link: HTMLLinkElement) => {
+					if (/\.svg(\?|#|$)/i.test(link.href) || link.type === 'image/svg+xml') return -1;
+					const declared = parseInt(((link as any).sizes?.value || '').split('x')[0], 10);
+					return declared || (link.rel.includes('apple') ? 180 : 16);
+				};
+				const best = links.filter(link => link.href).sort((a, b) => score(b) - score(a))[0];
+				return best && score(best) >= 0 ? best.href : null;
+			},
+		});
+		return (results?.[0] as any)?.result ?? null;
+	} catch {
+		return null;
+	}
+}
+
 async function androidHandle(message: any): Promise<void> {
 	const tabId = await androidActiveTabId();
+	if (message?.action === 'getFavicon') {
+		const iconUrl = tabId ? await androidFaviconUrl(tabId) : null;
+		try {
+			androidPort?.postMessage({ type: 'favicon', host: message.host, iconUrl });
+		} catch {}
+		return;
+	}
 	if (tabId) {
 		try {
 			if (message?.action === 'toggleReader') {

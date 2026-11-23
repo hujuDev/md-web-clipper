@@ -42,6 +42,7 @@ final class HistoryPanel extends LinearLayout {
 
     private final Listener listener;
     private Function<String, NotePresence> presenceLookup = id -> NotePresence.UNKNOWN;
+    private Function<String, android.graphics.Bitmap> faviconLookup = host -> null;
     private final LinearLayout list;
     private final ImageButton backButton;
     private final Button clearButton;
@@ -74,6 +75,10 @@ final class HistoryPanel extends LinearLayout {
                 ViewGroup.LayoutParams.WRAP_CONTENT
         ));
         addView(scroll, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+    }
+
+    void setFaviconLookup(Function<String, android.graphics.Bitmap> lookup) {
+        faviconLookup = lookup;
     }
 
     void setPresenceLookup(Function<String, NotePresence> lookup) {
@@ -184,10 +189,21 @@ final class HistoryPanel extends LinearLayout {
             return true;
         });
 
-        TextView badge = Ui.text(getContext(), HistoryCardModel.initial(host), 15,
-                R.color.clipper_primary);
-        badge.setTypeface(Typeface.DEFAULT_BOLD);
-        badge.setGravity(Gravity.CENTER);
+        android.graphics.Bitmap favicon = faviconLookup.apply(host);
+        View badge;
+        if (favicon != null) {
+            android.widget.ImageView icon = new android.widget.ImageView(getContext());
+            icon.setImageBitmap(favicon);
+            icon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+            icon.setPadding(dp(7), dp(7), dp(7), dp(7));
+            badge = icon;
+        } else {
+            TextView letter = Ui.text(getContext(), HistoryCardModel.initial(host), 15,
+                    R.color.clipper_primary);
+            letter.setTypeface(Typeface.DEFAULT_BOLD);
+            letter.setGravity(Gravity.CENTER);
+            badge = letter;
+        }
         badge.setBackgroundResource(R.drawable.bg_favicon);
         badge.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         item.addView(badge, new LayoutParams(dp(36), dp(36)));
@@ -227,20 +243,38 @@ final class HistoryPanel extends LinearLayout {
         text.addView(metaView, metaParams);
 
         if (noteOpenUri != null && !noteOpenUri.isBlank()) {
-            Button note = Ui.textButton(getContext(), R.string.history_open_note);
-            note.setTextSize(14);
-            note.setPadding(dp(12), 0, dp(12), 0);
-            note.setContentDescription(getContext().getString(R.string.action_open_note));
-            note.setOnClickListener(view -> listener.onOpenNote(entry));
-            LayoutParams noteParams = new LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(40));
-            noteParams.setMarginStart(dp(4));
-            item.addView(note, noteParams);
+            item.addView(createNoteButton(entry), noteButtonParams());
         }
 
         item.setContentDescription(displayTitle(entry, host) + ", "
                 + getContext().getString(status[0]) + ", " + time + ", " + host);
         return item;
+    }
+
+    /** An outlined "Open note" pill with a document icon, so it reads as an action. */
+    private Button createNoteButton(ClipHistoryEntry entry) {
+        Button note = Ui.textButton(getContext(), R.string.history_open_note);
+        note.setTextSize(13);
+        note.setBackgroundResource(R.drawable.bg_tool_chip);
+        note.setPadding(dp(10), 0, dp(12), 0);
+        note.setCompoundDrawablePadding(dp(5));
+        android.graphics.drawable.Drawable icon = getContext().getDrawable(R.drawable.ic_note);
+        if (icon != null) {
+            icon = icon.mutate();
+            icon.setBounds(0, 0, dp(16), dp(16));
+        }
+        note.setCompoundDrawablesRelative(icon, null, null, null);
+        note.setContentDescription(getContext().getString(R.string.history_open_note_description));
+        note.setTooltipText(note.getContentDescription());
+        note.setOnClickListener(view -> listener.onOpenNote(entry));
+        return note;
+    }
+
+    private LayoutParams noteButtonParams() {
+        LayoutParams params = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+        params.setMarginStart(dp(8));
+        params.setMarginEnd(dp(8));
+        return params;
     }
 
     private LinearLayout createEmptyState() {
