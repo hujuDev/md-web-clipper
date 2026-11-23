@@ -7,25 +7,26 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.util.List;
+
 public final class HomePageTest {
-    private static HomePage.LastClip last(boolean canOpenNote) {
-        return new HomePage.LastClip(
-                "id 1/2", "<b>Title</b> & co", "example.com", "Saved in Obsidian",
-                "#0a0", "Nov 23, 2026, 17:00", "Vault · Clippings/Title", null,
-                canOpenNote
+    private static HomePage.Item item(boolean canOpenNote) {
+        return new HomePage.Item(
+                "id 1/2", "<b>Title</b> & co", "example.com", "E", "Saved",
+                "#0a0", "5 min ago", canOpenNote
         );
     }
 
     @Test
-    public void withoutHistoryThereIsNoLastClip() {
-        String html = HomePage.html(HomePage.Theme.of(false), null);
-        assertTrue(html.contains("Clip a web page"));
-        assertFalse(html.contains("Latest in history"));
+    public void withoutHistoryThereIsNoRecentList() {
+        String html = HomePage.html(HomePage.Theme.of(false), List.of());
+        assertTrue(html.contains("Paste link and clip"));
+        assertFalse(html.contains("Recent"));
     }
 
     @Test
-    public void lastClipIsEscapedAndLinksRoundTrip() {
-        String html = HomePage.html(HomePage.Theme.of(true), last(true));
+    public void itemsAreEscapedAndLinksRoundTrip() {
+        String html = HomePage.html(HomePage.Theme.of(true), List.of(item(true)));
         assertTrue(html.contains("&lt;b&gt;Title&lt;/b&gt; &amp; co"));
         assertFalse(html.contains("<b>Title"));
         String link = html.substring(html.indexOf("webclipper:open-note"));
@@ -36,8 +37,8 @@ public final class HomePageTest {
     }
 
     @Test
-    public void openNoteOnlyWhenTheNoteCanBeOpened() {
-        assertFalse(HomePage.html(HomePage.Theme.of(false), last(false))
+    public void noteLinkOnlyWhenTheNoteCanBeOpened() {
+        assertFalse(HomePage.html(HomePage.Theme.of(false), List.of(item(false)))
                 .contains("open-note"));
     }
 
@@ -45,6 +46,8 @@ public final class HomePageTest {
     public void parsesActionsAndRejectsOthers() {
         assertEquals(HomePage.Action.Kind.HISTORY,
                 HomePage.parseAction("webclipper:history").kind);
+        assertEquals(HomePage.Action.Kind.PASTE,
+                HomePage.parseAction("webclipper:paste").kind);
         assertEquals(HomePage.Action.Kind.OPEN_PAGE,
                 HomePage.parseAction("webclipper:open-page?id=a").kind);
         assertNull(HomePage.parseAction("webclipper:open-page?id="));

@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
-import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.provider.DocumentsContract;
@@ -91,7 +90,7 @@ public final class MainActivity extends ComponentActivity implements
     /** Toolbar buttons hidden while the address bar is being edited. */
     private final List<View> addressSideButtons = new ArrayList<>();
     private ProgressBar progress;
-    private ImageButton surfaceToggleButton;
+    private Button surfaceToggleButton;
     private ImageButton historyButton;
     private ImageButton settingsButton;
     private HistoryPanel historyPanel;
@@ -369,8 +368,8 @@ public final class MainActivity extends ComponentActivity implements
             }
 
             @Override
-            public void onDeleteRequested(ClipHistoryEntry entry) {
-                confirmDeleteHistoryEntry(entry);
+            public void onDeleteRequested(List<ClipHistoryEntry> entries) {
+                confirmDeleteHistoryEntries(entries);
             }
         });
         historyPanel.setPresenceLookup(notePresence::presence);
@@ -455,22 +454,9 @@ public final class MainActivity extends ComponentActivity implements
         LinearLayout bottomToolbar = new LinearLayout(this);
         bottomToolbar.setOrientation(LinearLayout.HORIZONTAL);
         bottomToolbar.setGravity(Gravity.CENTER_VERTICAL);
-        bottomToolbar.setPadding(dp(8), dp(7), dp(8), dp(7));
+        bottomToolbar.setPadding(dp(10), dp(8), dp(10), dp(8));
         bottomToolbar.setBackgroundResource(R.drawable.bg_bottom_toolbar);
-        bottomToolbar.setElevation(dp(12));
 
-        surfaceToggleButton = toolbarButton(R.drawable.ic_clip, R.string.action_show_clip);
-        surfaceToggleButton.setOnClickListener(view -> {
-            if (selectedSurface == Surface.WEBSITE) {
-                openClipper();
-            } else {
-                selectWebsiteSurface();
-            }
-        });
-        bottomToolbar.addView(
-                surfaceToggleButton,
-                new LinearLayout.LayoutParams(dp(48), dp(48))
-        );
 
         addressInput = new EditText(this) {
             @Override
@@ -511,9 +497,8 @@ public final class MainActivity extends ComponentActivity implements
             return false;
         });
         LinearLayout.LayoutParams addressParams =
-                new LinearLayout.LayoutParams(0, dp(48), 1);
-        addressParams.setMarginStart(dp(6));
-        addressParams.setMarginEnd(dp(6));
+                new LinearLayout.LayoutParams(0, dp(44), 1);
+        addressParams.setMarginEnd(dp(4));
         bottomToolbar.addView(addressInput, addressParams);
 
         pasteButton = toolbarButton(R.drawable.ic_paste, R.string.action_paste);
@@ -521,14 +506,14 @@ public final class MainActivity extends ComponentActivity implements
         pasteButton.setVisibility(View.GONE);
         bottomToolbar.addView(
                 pasteButton,
-                new LinearLayout.LayoutParams(dp(48), dp(48))
+                new LinearLayout.LayoutParams(dp(44), dp(44))
         );
 
         ImageButton homeButton = toolbarButton(R.drawable.ic_home, R.string.action_home);
         homeButton.setOnClickListener(view -> goHome());
         bottomToolbar.addView(
                 homeButton,
-                new LinearLayout.LayoutParams(dp(48), dp(48))
+                new LinearLayout.LayoutParams(dp(44), dp(44))
         );
 
         historyButton = toolbarButton(R.drawable.ic_history, R.string.action_history);
@@ -541,7 +526,7 @@ public final class MainActivity extends ComponentActivity implements
         });
         bottomToolbar.addView(
                 historyButton,
-                new LinearLayout.LayoutParams(dp(48), dp(48))
+                new LinearLayout.LayoutParams(dp(44), dp(44))
         );
 
         settingsButton = toolbarButton(R.drawable.ic_settings, R.string.action_settings);
@@ -553,9 +538,32 @@ public final class MainActivity extends ComponentActivity implements
             }
         });
         LinearLayout.LayoutParams settingsParams =
-                new LinearLayout.LayoutParams(dp(48), dp(48));
+                new LinearLayout.LayoutParams(dp(44), dp(44));
         settingsParams.setMarginStart(dp(2));
         bottomToolbar.addView(settingsButton, settingsParams);
+        // The main action: a labelled pill at the thumb end of the toolbar.
+        surfaceToggleButton = new Button(this);
+        surfaceToggleButton.setAllCaps(false);
+        surfaceToggleButton.setTextSize(15);
+        surfaceToggleButton.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        surfaceToggleButton.setMinWidth(0);
+        surfaceToggleButton.setMinimumWidth(0);
+        surfaceToggleButton.setMinHeight(0);
+        surfaceToggleButton.setMinimumHeight(0);
+        surfaceToggleButton.setStateListAnimator(null);
+        surfaceToggleButton.setPadding(dp(14), 0, dp(18), 0);
+        surfaceToggleButton.setCompoundDrawablePadding(dp(6));
+        surfaceToggleButton.setOnClickListener(view -> {
+            if (selectedSurface == Surface.WEBSITE) {
+                openClipper();
+            } else {
+                selectWebsiteSurface();
+            }
+        });
+        LinearLayout.LayoutParams toggleParams =
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
+        toggleParams.setMarginStart(dp(6));
+        bottomToolbar.addView(surfaceToggleButton, toggleParams);
         addressSideButtons.add(surfaceToggleButton);
         addressSideButtons.add(homeButton);
         addressSideButtons.add(historyButton);
@@ -572,13 +580,44 @@ public final class MainActivity extends ComponentActivity implements
         setContentView(root);
     }
 
+    /**
+     * The main button: a filled "Clip" pill on the page (grey until the page
+     * can be clipped) and an outlined "Page" pill while the clipper is shown.
+     */
+    private void styleSurfaceToggle(boolean websiteSelected, boolean enabled) {
+        surfaceToggleButton.setEnabled(enabled);
+        surfaceToggleButton.setText(websiteSelected
+                ? R.string.action_clip
+                : R.string.action_page);
+        surfaceToggleButton.setContentDescription(getString(websiteSelected
+                ? R.string.action_show_clip
+                : R.string.action_show_website));
+        surfaceToggleButton.setTooltipText(surfaceToggleButton.getContentDescription());
+        int textColor = !websiteSelected
+                ? R.color.clipper_text
+                : enabled ? R.color.clipper_on_primary : R.color.clipper_text_muted;
+        surfaceToggleButton.setBackgroundResource(websiteSelected
+                ? R.drawable.bg_clip_pill
+                : R.drawable.bg_page_pill);
+        surfaceToggleButton.setTextColor(getColor(textColor));
+        android.graphics.drawable.Drawable icon = getDrawable(websiteSelected
+                ? R.drawable.ic_clip
+                : R.drawable.ic_website);
+        if (icon != null) {
+            icon = icon.mutate();
+            icon.setBounds(0, 0, dp(20), dp(20));
+            icon.setTint(getColor(textColor));
+        }
+        surfaceToggleButton.setCompoundDrawablesRelative(icon, null, null, null);
+    }
+
     private ImageButton toolbarButton(int iconResource, int labelResource) {
         ImageButton button = new ImageButton(this);
         button.setImageResource(iconResource);
         button.setBackgroundResource(R.drawable.bg_toolbar_button);
         button.setContentDescription(getString(labelResource));
         button.setTooltipText(getString(labelResource));
-        button.setPadding(dp(11), dp(11), dp(11), dp(11));
+        button.setPadding(dp(10), dp(10), dp(10), dp(10));
         return button;
     }
 
@@ -1200,9 +1239,16 @@ public final class MainActivity extends ComponentActivity implements
         currentHistoryEntryId = null;
         currentPageTitle = null;
         setAddressText("");
-        boolean dark = (getResources().getConfiguration().uiMode
-                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        String html = HomePage.html(HomePage.Theme.of(dark), lastClipForHome());
+        HomePage.Theme theme = new HomePage.Theme(
+                hexColor(R.color.clipper_background),
+                hexColor(R.color.clipper_surface_muted),
+                hexColor(R.color.clipper_text),
+                hexColor(R.color.clipper_text_muted),
+                hexColor(R.color.clipper_border),
+                hexColor(R.color.clipper_primary),
+                hexColor(R.color.clipper_on_primary)
+        );
+        String html = HomePage.html(theme, recentForHome());
         loadPage(PageLoadRequest.preserve(
                 "data:text/html;charset=utf-8," + Uri.encode(html),
                 false
@@ -1215,69 +1261,47 @@ public final class MainActivity extends ComponentActivity implements
         showStartPage();
     }
 
-    private HomePage.LastClip lastClipForHome() {
-        List<ClipHistoryEntry> entries =
-                HistoryCardModel.newestFirst(historyRepository.entries());
-        if (entries.isEmpty()) {
-            return null;
+    private static final int HOME_RECENT_ROWS = 5;
+
+    private List<HomePage.Item> recentForHome() {
+        List<HomePage.Item> items = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (HistoryCardModel.Row row : HistoryCardModel.rows(historyRepository.entries())) {
+            if (items.size() == HOME_RECENT_ROWS) {
+                break;
+            }
+            ClipHistoryEntry entry = row.entry;
+            NotePresence presence = notePresence.presence(entry.id());
+            int[] status = HistoryPanel.status(entry, presence);
+            String host = HistoryCardModel.host(HistoryCardModel.displayUrl(entry));
+            String title = entry.title() != null && !entry.title().isBlank()
+                    ? entry.title()
+                    : host;
+            long time = HistoryCardModel.activityTime(entry);
+            boolean canOpenNote = presence.canOpenNote()
+                    && entry.openUri() != null
+                    && !entry.openUri().isBlank();
+            items.add(new HomePage.Item(
+                    entry.id(),
+                    title,
+                    host,
+                    HistoryCardModel.initial(host),
+                    getString(status[0]),
+                    hexColor(status[1]),
+                    android.text.format.DateUtils.getRelativeTimeSpanString(
+                            time,
+                            now,
+                            android.text.format.DateUtils.MINUTE_IN_MILLIS,
+                            android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE
+                    ).toString(),
+                    canOpenNote
+            ));
         }
-        ClipHistoryEntry entry = entries.get(0);
-        NotePresence presence = notePresence.presence(entry.id());
-        int statusText;
-        int statusColor;
-        switch (HistoryCardModel.chip(entry, presence, System.currentTimeMillis())) {
-            case SAVED:
-                statusText = R.string.history_status_saved;
-                statusColor = R.color.clipper_success;
-                break;
-            case NOT_CONFIRMED:
-                statusText = R.string.history_status_unconfirmed;
-                statusColor = R.color.clipper_error;
-                break;
-            case SENT:
-                statusText = R.string.history_status_sent;
-                statusColor = R.color.clipper_sent;
-                break;
-            case SHARED:
-                statusText = R.string.history_status_shared;
-                statusColor = R.color.clipper_shared;
-                break;
-            default:
-                statusText = R.string.history_status_opened;
-                statusColor = R.color.clipper_text_muted;
-                break;
-        }
-        String url = entry.resolvedUrl() != null && !entry.resolvedUrl().isBlank()
-                ? entry.resolvedUrl()
-                : entry.originalUrl();
-        String host = HistoryCardModel.host(url);
-        String title = entry.title() != null && !entry.title().isBlank()
-                ? entry.title()
-                : host;
-        String note = entry.isSent() ? entry.noteLabel() : null;
-        HistoryCardModel.MissingNote missing = HistoryCardModel.missingNote(entry, presence);
-        String noteHint = missing == HistoryCardModel.MissingNote.REMOVED
-                ? getString(R.string.history_note_removed)
-                : missing == HistoryCardModel.MissingNote.NEVER_ARRIVED
-                ? getString(R.string.history_note_never_arrived)
-                : null;
-        boolean canOpenNote = presence.canOpenNote()
-                && entry.openUri() != null
-                && !entry.openUri().isBlank();
-        return new HomePage.LastClip(
-                entry.id(),
-                title,
-                host,
-                getString(statusText),
-                String.format(Locale.ROOT, "#%06X", 0xFFFFFF & getColor(statusColor)),
-                java.text.DateFormat.getDateTimeInstance(
-                        java.text.DateFormat.MEDIUM,
-                        java.text.DateFormat.SHORT
-                ).format(new java.util.Date(HistoryCardModel.activityTime(entry))),
-                note,
-                noteHint,
-                canOpenNote
-        );
+        return items;
+    }
+
+    private String hexColor(int colorResource) {
+        return String.format(Locale.ROOT, "#%06X", 0xFFFFFF & getColor(colorResource));
     }
 
     /** Runs a button on the home page. Only the home page may send these. */
@@ -1293,6 +1317,10 @@ public final class MainActivity extends ComponentActivity implements
         }
         if (action.kind == HomePage.Action.Kind.HISTORY) {
             showHistory();
+            return;
+        }
+        if (action.kind == HomePage.Action.Kind.PASTE) {
+            pasteLinkFromClipboard();
             return;
         }
         ClipHistoryEntry entry = findHistoryEntry(action.entryId);
@@ -1530,17 +1558,7 @@ public final class MainActivity extends ComponentActivity implements
         }
 
         boolean websiteSelected = selectedSurface == Surface.WEBSITE;
-        surfaceToggleButton.setImageResource(
-                websiteSelected ? R.drawable.ic_clip : R.drawable.ic_website
-        );
-        surfaceToggleButton.setContentDescription(getString(
-                websiteSelected
-                        ? R.string.action_show_clip
-                        : R.string.action_show_website
-        ));
-        surfaceToggleButton.setTooltipText(surfaceToggleButton.getContentDescription());
-        surfaceToggleButton.setEnabled(!websiteSelected || popupReady || canOpenClip);
-        surfaceToggleButton.setAlpha(surfaceToggleButton.isEnabled() ? 1f : 0.45f);
+        styleSurfaceToggle(websiteSelected, !websiteSelected || popupReady || canOpenClip);
         historyButton.setSelected(historyVisible);
         settingsButton.setSelected(settingsVisible);
 
@@ -1814,7 +1832,7 @@ public final class MainActivity extends ComponentActivity implements
                 .show();
     }
 
-    private void confirmDeleteHistoryEntry(ClipHistoryEntry entry) {
+    private void confirmDeleteHistoryEntries(List<ClipHistoryEntry> entries) {
         new AlertDialog.Builder(this)
                 .setTitle(R.string.history_delete_title)
                 .setMessage(R.string.history_delete_message)
@@ -1822,9 +1840,11 @@ public final class MainActivity extends ComponentActivity implements
                 .setPositiveButton(
                         R.string.history_delete_confirm,
                         (dialog, which) -> {
-                            if (historyRepository.delete(entry.id())
-                                    && entry.id().equals(currentHistoryEntryId)) {
-                                currentHistoryEntryId = null;
+                            for (ClipHistoryEntry entry : entries) {
+                                if (historyRepository.delete(entry.id())
+                                        && entry.id().equals(currentHistoryEntryId)) {
+                                    currentHistoryEntryId = null;
+                                }
                             }
                             renderHistory();
                         }

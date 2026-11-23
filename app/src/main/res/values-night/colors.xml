@@ -7,6 +7,8 @@
     <color name="clipper_primary">#AFA1FF</color>
     <color name="clipper_primary_pressed">#C8BEFF</color>
     <color name="clipper_primary_disabled">#5A536F</color>
+    <color name="clipper_on_primary">#1E1640</color>
+    <color name="clipper_border_strong">#5E5872</color>
     <color name="clipper_text">#F1EFFA</color>
     <color name="clipper_text_muted">#B9B4C8</color>
     <color name="clipper_border">#444052</color>

@@ -3,6 +3,7 @@ package dev.huju.mdclip;
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
+import java.util.List;
 
 
 /**
@@ -15,44 +16,41 @@ import java.net.URLEncoder;
 final class HomePage {
     static final String SCHEME = "webclipper:";
 
-    /** The newest history entry, already formatted for display. */
-    static final class LastClip {
+    /** One recent history row, already formatted for display. */
+    static final class Item {
         final String entryId;
         final String title;
         final String host;
+        final String initial;
         final String status;
         final String statusColor;
         final String time;
-        final String note;
-        final String noteHint;
         final boolean canOpenNote;
 
-        LastClip(
+        Item(
                 String entryId,
                 String title,
                 String host,
+                String initial,
                 String status,
                 String statusColor,
                 String time,
-                String note,
-                String noteHint,
                 boolean canOpenNote
         ) {
             this.entryId = entryId;
             this.title = title;
             this.host = host;
+            this.initial = initial;
             this.status = status;
             this.statusColor = statusColor;
             this.time = time;
-            this.note = note;
-            this.noteHint = noteHint;
             this.canOpenNote = canOpenNote;
         }
     }
 
     /** What a {@code webclipper:} link asks for. */
     static final class Action {
-        enum Kind { OPEN_PAGE, OPEN_NOTE, HISTORY }
+        enum Kind { OPEN_PAGE, OPEN_NOTE, HISTORY, PASTE }
 
         final Kind kind;
         final String entryId;
@@ -96,66 +94,72 @@ final class HomePage {
     private HomePage() {
     }
 
-    static String html(Theme theme, LastClip last) {
+    static String html(Theme theme, List<Item> recent) {
         StringBuilder html = new StringBuilder()
                 .append("<!doctype html><meta charset=\"utf-8\"><meta name=\"viewport\" ")
                 .append("content=\"width=device-width,initial-scale=1\">")
                 .append("<style>")
-                .append("body{font:16px system-ui;padding:28px 20px;line-height:1.5;margin:0;")
+                .append("*{-webkit-tap-highlight-color:transparent}")
+                .append("body{font:16px system-ui,sans-serif;margin:0;padding:28px 0 24px;")
                 .append("color:").append(theme.text).append(";background:").append(theme.page).append('}')
-                .append("main{max-width:620px;margin:auto}")
-                .append("h1{font-size:28px;line-height:1.15;margin:0 0 12px}")
-                .append("h2{font-size:14px;letter-spacing:.04em;text-transform:uppercase;")
-                .append("color:").append(theme.muted).append(";margin:28px 4px 10px}")
-                .append(".card{background:").append(theme.card).append(";border:1px solid ")
-                .append(theme.border).append(";border-radius:18px;padding:20px;")
-                .append("box-shadow:0 8px 30px #35286b12}")
-                .append("p{margin:0}strong{color:").append(theme.accent).append('}')
-                .append(".meta{display:flex;justify-content:space-between;gap:8px;")
-                .append("font-size:12px;color:").append(theme.muted).append('}')
-                .append(".status{font-weight:700}")
-                .append(".title{font-size:17px;font-weight:700;margin:10px 0 2px;")
-                .append("overflow-wrap:anywhere}")
-                .append(".muted{color:").append(theme.muted).append(";font-size:13px;")
-                .append("overflow-wrap:anywhere}")
-                .append(".note{font-size:13px;margin-top:8px;overflow-wrap:anywhere}")
-                .append(".actions{display:flex;gap:8px;margin-top:14px}")
-                .append(".actions a{flex:1;text-align:center;text-decoration:none;")
-                .append("border-radius:12px;padding:11px 8px;font-size:14px;")
-                .append("border:1px solid ").append(theme.border).append(";color:")
-                .append(theme.text).append('}')
-                .append(".actions a.primary{background:").append(theme.accent)
-                .append(";border-color:").append(theme.accent).append(";color:")
-                .append(theme.onAccent).append(";font-weight:700}")
-                .append(".all{display:block;text-align:center;margin-top:14px;font-size:14px;")
-                .append("color:").append(theme.accent).append(";text-decoration:none}")
-                .append("</style><main>")
-                .append("<div class=\"card\"><h1>Clip a web page</h1>")
-                .append("<p>Share a link from any app and choose ")
-                .append("<strong>Clip with Web Clipper</strong>, or tap the address ")
-                .append("bar below to type or paste one.</p></div>");
-        if (last != null) {
-            String id = encode(last.entryId);
-            html.append("<h2>Latest in history</h2><div class=\"card\">")
-                    .append("<div class=\"meta\"><span class=\"status\" style=\"color:")
-                    .append(escape(last.statusColor)).append("\">")
-                    .append(escape(last.status)).append("</span><span>")
-                    .append(escape(last.time)).append("</span></div>")
-                    .append("<p class=\"title\">").append(escape(last.title)).append("</p>")
-                    .append("<p class=\"muted\">").append(escape(last.host)).append("</p>");
-            if (last.note != null && !last.note.isBlank()) {
-                html.append("<p class=\"note\">").append(escape(last.note)).append("</p>");
+                .append("main{max-width:640px;margin:auto}")
+                .append(".intro{padding:0 20px}")
+                .append("h1{font-size:28px;font-weight:600;margin:0 0 6px}")
+                .append(".sub{color:").append(theme.muted).append(";font-size:15px;line-height:1.45;margin:0}")
+                .append("strong{color:").append(theme.text).append(";font-weight:600}")
+                .append(".primary{display:block;margin:20px 20px 0;height:50px;line-height:50px;")
+                .append("border-radius:25px;text-align:center;text-decoration:none;font-weight:600;")
+                .append("background:").append(theme.accent).append(";color:").append(theme.onAccent).append('}')
+                .append(".primary:active{opacity:.85}")
+                .append(".label{font-size:12px;letter-spacing:.06em;text-transform:uppercase;")
+                .append("font-weight:500;color:").append(theme.muted).append(";margin:30px 20px 4px}")
+                .append(".row{display:flex;align-items:center;min-height:64px}")
+                .append(".row+.row .main{border-top:1px solid ").append(theme.border).append('}')
+                .append(".open{display:flex;align-items:center;gap:16px;flex:1;min-width:0;")
+                .append("padding:0 0 0 20px;text-decoration:none;color:inherit;align-self:stretch}")
+                .append(".open:active,.note:active{background:").append(theme.card).append('}')
+                .append(".badge{flex:none;width:36px;height:36px;border-radius:9px;display:grid;")
+                .append("place-items:center;font-weight:700;font-size:15px;color:").append(theme.accent)
+                .append(";background:").append(theme.card).append('}')
+                .append(".main{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;")
+                .append("justify-content:center;padding:10px 0}")
+                .append(".title{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;")
+                .append("text-overflow:ellipsis}")
+                .append(".meta{font-size:13px;color:").append(theme.muted)
+                .append(";margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}")
+                .append(".note{flex:none;padding:0 20px 0 12px;align-self:stretch;display:flex;")
+                .append("align-items:center;text-decoration:none;font-size:14px;font-weight:500;color:")
+                .append(theme.accent).append('}')
+                .append(".all{display:block;text-align:center;margin-top:14px;padding:12px;")
+                .append("font-size:15px;font-weight:500;color:").append(theme.accent)
+                .append(";text-decoration:none}")
+                .append("</style><main><div class=\"intro\">")
+                .append("<h1>Web Clipper</h1>")
+                .append("<p class=\"sub\">Share a link to <strong>Web Clipper</strong> from any ")
+                .append("app, or paste one to clip it into Obsidian.</p></div>")
+                .append("<a class=\"primary\" href=\"").append(SCHEME)
+                .append("paste\">Paste link and clip</a>");
+        if (recent != null && !recent.isEmpty()) {
+            html.append("<p class=\"label\">Recent</p>");
+            for (Item item : recent) {
+                String id = encode(item.entryId);
+                html.append("<div class=\"row\"><a class=\"open\" href=\"").append(SCHEME)
+                        .append("open-page?id=").append(id).append("\">")
+                        .append("<span class=\"badge\">").append(escape(item.initial))
+                        .append("</span><span class=\"main\"><span class=\"title\">")
+                        .append(escape(item.title)).append("</span><span class=\"meta\">")
+                        .append("<span style=\"color:").append(escape(item.statusColor))
+                        .append("\">&#9679;</span> ").append(escape(item.status))
+                        .append(" &middot; ").append(escape(item.time))
+                        .append(" &middot; ").append(escape(item.host))
+                        .append("</span></span></a>");
+                if (item.canOpenNote) {
+                    html.append("<a class=\"note\" href=\"").append(SCHEME)
+                            .append("open-note?id=").append(id).append("\">Note</a>");
+                }
+                html.append("</div>");
             }
-            if (last.noteHint != null && !last.noteHint.isBlank()) {
-                html.append("<p class=\"muted\">").append(escape(last.noteHint)).append("</p>");
-            }
-            html.append("<div class=\"actions\"><a href=\"").append(SCHEME)
-                    .append("open-page?id=").append(id).append("\">Open page</a>");
-            if (last.canOpenNote) {
-                html.append("<a class=\"primary\" href=\"").append(SCHEME)
-                        .append("open-note?id=").append(id).append("\">Open note</a>");
-            }
-            html.append("</div></div><a class=\"all\" href=\"").append(SCHEME)
+            html.append("<a class=\"all\" href=\"").append(SCHEME)
                     .append("history\">All history</a>");
         }
         return html.append("</main>").toString();
@@ -169,6 +173,9 @@ final class HomePage {
         String rest = uri.substring(SCHEME.length());
         if (rest.equals("history")) {
             return new Action(Action.Kind.HISTORY, null);
+        }
+        if (rest.equals("paste")) {
+            return new Action(Action.Kind.PASTE, null);
         }
         Action.Kind kind;
         if (rest.startsWith("open-page?id=")) {

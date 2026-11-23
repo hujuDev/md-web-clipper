@@ -141,4 +141,46 @@ public final class HistoryCardModelTest {
                 HistoryCardModel.missingNote(sent(), NotePresence.UNKNOWN)
         );
     }
+
+    private static ClipHistoryEntry opened(String id, String url, long at) {
+        return ClipHistoryEntry.received(id, Origin.TYPED, url, at);
+    }
+
+    @Test
+    public void repeatedOpensFoldIntoTheNewestRow() {
+        java.util.List<HistoryCardModel.Row> rows = HistoryCardModel.rows(java.util.List.of(
+                opened("old", "https://example.com/a", 1_000),
+                opened("new", "https://example.com/a", 3_000),
+                opened("other", "https://example.com/b", 2_000)
+        ));
+        assertEquals(2, rows.size());
+        assertEquals("new", rows.get(0).entry.id());
+        assertEquals(2, rows.get(0).entries.size());
+        assertEquals("other", rows.get(1).entry.id());
+    }
+
+    @Test
+    public void sentClipsKeepTheirOwnRows() {
+        java.util.List<HistoryCardModel.Row> rows = HistoryCardModel.rows(java.util.List.of(
+                opened("later", "https://example.com/a", SENT_AT + 10_000),
+                sent()
+        ));
+        assertEquals(2, rows.size());
+    }
+
+    @Test
+    public void daysAgoCountsCalendarDays() {
+        java.time.ZoneId zone = java.time.ZoneOffset.UTC;
+        long now = java.time.Instant.parse("2026-11-23T08:00:00Z").toEpochMilli();
+        assertEquals(0, HistoryCardModel.daysAgo(
+                java.time.Instant.parse("2026-11-23T00:10:00Z").toEpochMilli(), now, zone));
+        assertEquals(1, HistoryCardModel.daysAgo(
+                java.time.Instant.parse("2026-11-22T23:50:00Z").toEpochMilli(), now, zone));
+    }
+
+    @Test
+    public void initialIsTheUppercaseFirstLetter() {
+        assertEquals("R", HistoryCardModel.initial("reddit.com"));
+        assertEquals("?", HistoryCardModel.initial(""));
+    }
 }
