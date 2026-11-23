@@ -28,6 +28,8 @@ final class SettingsPanel extends LinearLayout {
         void onOpenClipperSettings();
 
         void onAutoOpenClipperChanged(boolean enabled);
+
+        void onOpenInReaderChanged(boolean enabled);
     }
 
     private final Listener listener;
@@ -36,6 +38,7 @@ final class SettingsPanel extends LinearLayout {
     private final LinearLayout content;
     private AppSettings.ThemeMode themeMode;
     private boolean autoOpenClipper;
+    private boolean openInReader;
     private String vaultFolderLabel;
     private boolean showingAbout;
 
@@ -45,10 +48,12 @@ final class SettingsPanel extends LinearLayout {
             AppSettings.ThemeMode themeMode,
             String vaultFolderLabel,
             boolean autoOpenClipper,
+            boolean openInReader,
             Listener listener
     ) {
         super(context);
         this.autoOpenClipper = autoOpenClipper;
+        this.openInReader = openInReader;
         this.vaultFolderLabel = vaultFolderLabel;
         this.versionName = versionName;
         this.themeMode = themeMode;
@@ -101,6 +106,16 @@ final class SettingsPanel extends LinearLayout {
                 enabled -> {
                     autoOpenClipper = enabled;
                     listener.onAutoOpenClipperChanged(enabled);
+                }
+        ));
+        content.addView(Ui.divider(getContext(), 20));
+        content.addView(switchRow(
+                getContext().getString(R.string.settings_reader_title),
+                getContext().getString(R.string.settings_reader_summary),
+                openInReader,
+                enabled -> {
+                    openInReader = enabled;
+                    listener.onOpenInReaderChanged(enabled);
                 }
         ));
 

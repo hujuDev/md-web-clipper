@@ -70,6 +70,14 @@ const readerPatches = [
   ],
 ];
 
+const fs = require("fs");
+const path = require("path");
+// Appended to src/background.ts: the native port the app's page tools use.
+const androidBridge = fs.readFileSync(
+  path.join(__dirname, "android-bridge.ts"),
+  "utf8",
+);
+
 module.exports = function androidSourceLoader(source) {
   const file = this.resourcePath.replaceAll("\\", "/");
   const patches = file.endsWith("/src/background.ts")
@@ -90,6 +98,9 @@ module.exports = function androidSourceLoader(source) {
       );
     }
     patched = patched.replace(from, to);
+  }
+  if (file.endsWith("/src/background.ts")) {
+    patched += androidBridge;
   }
   return patched;
 };

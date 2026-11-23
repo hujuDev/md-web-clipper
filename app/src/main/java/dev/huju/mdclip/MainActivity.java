@@ -98,6 +98,17 @@ public final class MainActivity extends ComponentActivity implements
     private final List<View> addressSideButtons = new ArrayList<>();
     private ProgressBar progress;
     private Button surfaceToggleButton;
+    /** Row above the bottom bar on web pages: Reader, Highlight and Clip/Page. */
+    private LinearLayout pageToolsRow;
+    private Button readerChip;
+    private Button highlightChip;
+    /** Native port to the clipper's background script (extension/android-bridge.ts). */
+    private WebExtension.Port clipperPort;
+    private boolean readerActive;
+    private boolean highlighterActive;
+    /** Generation the "open in reading view" setting already switched, else -1. */
+    private long autoReaderGeneration = -1;
+    private static final String NATIVE_APP = "webclipper";
     private ImageButton historyButton;
     private ImageButton settingsButton;
     private HistoryPanel historyPanel;
@@ -402,6 +413,7 @@ public final class MainActivity extends ComponentActivity implements
                 AppSettings.themeMode(this),
                 vaultFolderLabel(AppSettings.vaultFolderUri(this)),
                 AppSettings.autoOpenClipper(this),
+                AppSettings.openInReader(this),
                 new SettingsPanel.Listener() {
                     @Override
                     public void onClose() {
@@ -436,6 +448,11 @@ public final class MainActivity extends ComponentActivity implements
                     public void onAutoOpenClipperChanged(boolean enabled) {
                         AppSettings.setAutoOpenClipper(MainActivity.this, enabled);
                     }
+
+                    @Override
+                    public void onOpenInReaderChanged(boolean enabled) {
+                        AppSettings.setOpenInReader(MainActivity.this, enabled);
+                    }
                 }
         );
         settingsPanel.setVisibility(View.GONE);
@@ -468,6 +485,30 @@ public final class MainActivity extends ComponentActivity implements
                 new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         dp(3)
+                )
+        );
+
+        pageToolsRow = new LinearLayout(this);
+        pageToolsRow.setOrientation(LinearLayout.HORIZONTAL);
+        pageToolsRow.setGravity(Gravity.CENTER_VERTICAL);
+        pageToolsRow.setPadding(dp(10), dp(6), dp(10), dp(2));
+        pageToolsRow.setBackgroundColor(getColor(R.color.clipper_surface));
+        readerChip = toolChip(R.drawable.ic_reader, R.string.tool_reader);
+        readerChip.setOnClickListener(view -> sendPageTool("toggleReader"));
+        pageToolsRow.addView(readerChip, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
+        highlightChip = toolChip(R.drawable.ic_highlight, R.string.tool_highlight);
+        highlightChip.setOnClickListener(view -> sendPageTool("toggleHighlighter"));
+        LinearLayout.LayoutParams highlightParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
+        highlightParams.setMarginStart(dp(8));
+        pageToolsRow.addView(highlightChip, highlightParams);
+        pageToolsRow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        root.addView(
+                pageToolsRow,
+                new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
                 )
         );
 
@@ -581,10 +622,8 @@ public final class MainActivity extends ComponentActivity implements
             }
         });
         LinearLayout.LayoutParams toggleParams =
-                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44));
-        toggleParams.setMarginStart(dp(6));
-        bottomToolbar.addView(surfaceToggleButton, toggleParams);
-        addressSideButtons.add(surfaceToggleButton);
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40));
+        pageToolsRow.addView(surfaceToggleButton, toggleParams);
         addressSideButtons.add(homeButton);
         addressSideButtons.add(historyButton);
         addressSideButtons.add(settingsButton);
@@ -599,6 +638,138 @@ public final class MainActivity extends ComponentActivity implements
 
         setContentView(root);
     }
+
+    private Button toolChip(int iconResource, int labelResource) {
+        Button chip = new Button(this);
+        chip.setText(labelResource);
+        chip.setAllCaps(false);
+        chip.setTextSize(14);
+        chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        chip.setMinWidth(0);
+        chip.setMinimumWidth(0);
+        chip.setMinHeight(0);
+        chip.setMinimumHeight(0);
+        chip.setStateListAnimator(null);
+        chip.setBackgroundResource(R.drawable.bg_tool_chip);
+        chip.setPadding(dp(12), 0, dp(14), 0);
+        chip.setCompoundDrawablePadding(dp(6));
+        chip.setTag(iconResource);
+        return chip;
+    }
+
+    private void styleToolChip(Button chip, boolean active, boolean enabled, int onLabel, int offLabel) {
+        chip.setEnabled(enabled);
+        chip.setSelected(active);
+        int color = !enabled
+                ? R.color.clipper_text_muted
+                : active ? R.color.clipper_primary : R.color.clipper_text;
+        chip.setTextColor(getColor(color));
+        android.graphics.drawable.Drawable icon = getDrawable((Integer) chip.getTag());
+        if (icon != null) {
+            icon = icon.mutate();
+            icon.setBounds(0, 0, dp(18), dp(18));
+            icon.setTint(getColor(color));
+        }
+        chip.setCompoundDrawablesRelative(icon, null, null, null);
+        chip.setContentDescription(getString(active ? onLabel : offLabel));
+        chip.setTooltipText(chip.getContentDescription());
+    }
+
+    /** Shows the page tool row on web pages, except while typing an address. */
+    private void updatePageTools() {
+        if (pageToolsRow == null) {
+            return;
+        }
+        boolean onWebPage = navigation != null && isWebUrl(navigation.currentUrl());
+        boolean editing = addressInput != null && addressInput.hasFocus();
+        pageToolsRow.setVisibility(onWebPage && !editing ? View.VISIBLE : View.GONE);
+        boolean toolsReady = clipperPort != null && pageSession != null && pageSession.isOpen();
+        styleToolChip(readerChip, readerActive, toolsReady,
+                R.string.tool_reader_on, R.string.tool_reader_off);
+        styleToolChip(highlightChip, highlighterActive, toolsReady,
+                R.string.tool_highlight_on, R.string.tool_highlight_off);
+    }
+
+    /** Reader and Highlight act on the page, so they also bring it back into view. */
+    private void sendPageTool(String action) {
+        if (selectedSurface != Surface.WEBSITE) {
+            selectWebsiteSurface();
+        }
+        postToClipper(action, null);
+    }
+
+    private void requestPageToolsState() {
+        postToClipper("getState", null);
+    }
+
+    private void maybeOpenInReader(long generation) {
+        if (!AppSettings.openInReader(this)
+                || autoReaderGeneration == generation
+                || navigation == null
+                || !isWebUrl(navigation.currentUrl())) {
+            return;
+        }
+        // Once per load: turning the reader off reloads the page, which must
+        // not switch it straight back on.
+        autoReaderGeneration = generation;
+        postToClipper("setReader", Boolean.TRUE);
+    }
+
+    private void postToClipper(String action, Boolean enabled) {
+        if (clipperPort == null) {
+            return;
+        }
+        try {
+            org.json.JSONObject message = new org.json.JSONObject();
+            message.put("action", action);
+            if (enabled != null) {
+                message.put("enabled", enabled.booleanValue());
+            }
+            clipperPort.postMessage(message);
+        } catch (org.json.JSONException | RuntimeException error) {
+            Log.w(TAG, "Could not message the clipper", error);
+        }
+    }
+
+    private final WebExtension.PortDelegate clipperPortDelegate = new WebExtension.PortDelegate() {
+        @Override
+        public void onPortMessage(Object message, WebExtension.Port port) {
+            if (!(message instanceof org.json.JSONObject)) {
+                return;
+            }
+            org.json.JSONObject state = (org.json.JSONObject) message;
+            if (!"state".equals(state.optString("type"))) {
+                return;
+            }
+            runOnUiThread(() -> {
+                readerActive = state.optBoolean("reader");
+                highlighterActive = state.optBoolean("highlighter");
+                updatePageTools();
+            });
+        }
+
+        @Override
+        public void onDisconnect(WebExtension.Port port) {
+            runOnUiThread(() -> {
+                if (clipperPort == port) {
+                    clipperPort = null;
+                    updatePageTools();
+                }
+            });
+        }
+    };
+
+    private final WebExtension.MessageDelegate clipperMessages = new WebExtension.MessageDelegate() {
+        @Override
+        public void onConnect(WebExtension.Port port) {
+            runOnUiThread(() -> {
+                clipperPort = port;
+                port.setDelegate(clipperPortDelegate);
+                requestPageToolsState();
+                updatePageTools();
+            });
+        }
+    };
 
     /**
      * The main button: a filled "Clip" pill on the page (grey until the page
@@ -1034,6 +1205,8 @@ public final class MainActivity extends ComponentActivity implements
                     navigation.onPageLoaded(generation, success);
                     finishPageRefresh(generation);
                     if (success) {
+                        requestPageToolsState();
+                        maybeOpenInReader(generation);
                         // Some WebExtensions expose only a default browser
                         // action. It is safe to use after this fresh tab has
                         // loaded and painted; stale per-page actions were
@@ -1296,6 +1469,7 @@ public final class MainActivity extends ComponentActivity implements
                             clipperExtension = extension;
                             extension.setActionDelegate(this);
                             extension.setTabDelegate(this);
+                            extension.setMessageDelegate(clipperMessages, NATIVE_APP);
                             if (pageSession != null && pageSession.isOpen()) {
                                 registerSessionDelegates(pageSession);
                             }
@@ -1474,6 +1648,7 @@ public final class MainActivity extends ComponentActivity implements
             button.setVisibility(editing ? View.GONE : View.VISIBLE);
         }
         pasteButton.setVisibility(editing ? View.VISIBLE : View.GONE);
+        updatePageTools();
         if (!editing) {
             InputMethodManager keyboard = getSystemService(InputMethodManager.class);
             if (keyboard != null) {
@@ -1604,6 +1779,7 @@ public final class MainActivity extends ComponentActivity implements
         );
         pageAction = null;
         canGoBack = false;
+        readerActive = false;
         setPageProgress(0, true);
         showBrowserState(
                 R.string.state_loading_title,
@@ -1660,6 +1836,7 @@ public final class MainActivity extends ComponentActivity implements
         selectedSurface = Surface.WEBSITE;
         setPopupSessionActive(false);
         updateClipButton();
+        requestPageToolsState();
     }
 
     private void openClipper() {
@@ -1741,6 +1918,7 @@ public final class MainActivity extends ComponentActivity implements
 
         boolean websiteSelected = selectedSurface == Surface.WEBSITE;
         styleSurfaceToggle(websiteSelected, !websiteSelected || popupReady || canOpenClip);
+        updatePageTools();
         historyButton.setSelected(historyVisible);
         settingsButton.setSelected(settingsVisible);
 
@@ -2754,6 +2932,7 @@ public final class MainActivity extends ComponentActivity implements
         if (clipperExtension != null) {
             clipperExtension.setActionDelegate(null);
             clipperExtension.setTabDelegate(null);
+            clipperExtension.setMessageDelegate(null, NATIVE_APP);
         }
         discardPopup();
         if (pageView != null) {

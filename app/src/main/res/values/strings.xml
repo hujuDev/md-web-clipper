@@ -102,6 +102,14 @@
     <string name="settings_clipper_summary">Templates, properties, vault name</string>
     <string name="settings_auto_open_title">Open the clip view automatically</string>
     <string name="settings_auto_open_summary">When a shared or pasted link has loaded. Turn off to see the page first.</string>
+    <string name="settings_reader_title">Open pages in reading view</string>
+    <string name="settings_reader_summary">Switch shared and pasted pages to the reading view once they load.</string>
+    <string name="tool_reader">Reader</string>
+    <string name="tool_highlight">Highlight</string>
+    <string name="tool_reader_on">Reading view is on. Tap to show the original page.</string>
+    <string name="tool_reader_off">Show the reading view</string>
+    <string name="tool_highlight_on">Highlighting is on. Tap to stop.</string>
+    <string name="tool_highlight_off">Highlight text on the page</string>
     <string name="settings_clipper_open">Open clipper settings</string>
     <string name="clipper_settings_unavailable">The clipper is still starting. Try again in a moment.</string>
     <string name="download_saved">File saved</string>

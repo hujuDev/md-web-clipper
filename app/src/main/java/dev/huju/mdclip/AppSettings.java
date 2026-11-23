@@ -10,6 +10,7 @@ final class AppSettings {
     private static final String THEME_KEY = "theme";
     private static final String VAULT_FOLDER_KEY = "vault_folder_uri";
     private static final String AUTO_OPEN_CLIPPER_KEY = "auto_open_clipper";
+    private static final String OPEN_IN_READER_KEY = "open_in_reader";
 
     enum ThemeMode {
         SYSTEM("system"),
@@ -50,6 +51,15 @@ final class AppSettings {
 
     static void setAutoOpenClipper(Context context, boolean enabled) {
         preferences(context).edit().putBoolean(AUTO_OPEN_CLIPPER_KEY, enabled).apply();
+    }
+
+    /** Whether shared and pasted pages switch to the reading view once loaded. */
+    static boolean openInReader(Context context) {
+        return preferences(context).getBoolean(OPEN_IN_READER_KEY, false);
+    }
+
+    static void setOpenInReader(Context context, boolean enabled) {
+        preferences(context).edit().putBoolean(OPEN_IN_READER_KEY, enabled).apply();
     }
 
     /** The document-tree URI of the vault folder the user granted, or null. */
