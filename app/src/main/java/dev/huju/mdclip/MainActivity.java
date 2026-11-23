@@ -19,6 +19,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -86,6 +87,9 @@ public final class MainActivity extends ComponentActivity implements
     private SwipeRefreshLayout pageRefresh;
     private View popupContainer;
     private EditText addressInput;
+    private ImageButton pasteButton;
+    /** Toolbar buttons hidden while the address bar is being edited. */
+    private final List<View> addressSideButtons = new ArrayList<>();
     private ProgressBar progress;
     private ImageButton surfaceToggleButton;
     private ImageButton historyButton;
@@ -167,6 +171,10 @@ public final class MainActivity extends ComponentActivity implements
                 new OnBackPressedCallback(true) {
                     @Override
                     public void handleOnBackPressed() {
+                        if (addressInput != null && addressInput.hasFocus()) {
+                            addressInput.clearFocus();
+                            return;
+                        }
                         navigateBack();
                     }
                 }
@@ -464,7 +472,22 @@ public final class MainActivity extends ComponentActivity implements
                 new LinearLayout.LayoutParams(dp(48), dp(48))
         );
 
-        addressInput = new EditText(this);
+        addressInput = new EditText(this) {
+            @Override
+            public boolean onKeyPreIme(int keyCode, KeyEvent event) {
+                // Back while typing leaves editing, like a browser address bar.
+                if (keyCode == KeyEvent.KEYCODE_BACK
+                        && event.getAction() == KeyEvent.ACTION_UP
+                        && hasFocus()) {
+                    clearFocus();
+                    return true;
+                }
+                return super.onKeyPreIme(keyCode, event);
+            }
+        };
+        addressInput.setSelectAllOnFocus(true);
+        addressInput.setOnFocusChangeListener((view, hasFocus) ->
+                setAddressEditing(hasFocus));
         addressInput.setSingleLine(true);
         addressInput.setHint(R.string.address_hint);
         addressInput.setTextColor(getColor(R.color.clipper_text));
@@ -493,10 +516,18 @@ public final class MainActivity extends ComponentActivity implements
         addressParams.setMarginEnd(dp(6));
         bottomToolbar.addView(addressInput, addressParams);
 
-        ImageButton pasteButton = toolbarButton(R.drawable.ic_paste, R.string.action_paste);
+        pasteButton = toolbarButton(R.drawable.ic_paste, R.string.action_paste);
         pasteButton.setOnClickListener(view -> pasteLinkFromClipboard());
+        pasteButton.setVisibility(View.GONE);
         bottomToolbar.addView(
                 pasteButton,
+                new LinearLayout.LayoutParams(dp(48), dp(48))
+        );
+
+        ImageButton homeButton = toolbarButton(R.drawable.ic_home, R.string.action_home);
+        homeButton.setOnClickListener(view -> goHome());
+        bottomToolbar.addView(
+                homeButton,
                 new LinearLayout.LayoutParams(dp(48), dp(48))
         );
 
@@ -525,6 +556,10 @@ public final class MainActivity extends ComponentActivity implements
                 new LinearLayout.LayoutParams(dp(48), dp(48));
         settingsParams.setMarginStart(dp(2));
         bottomToolbar.addView(settingsButton, settingsParams);
+        addressSideButtons.add(surfaceToggleButton);
+        addressSideButtons.add(homeButton);
+        addressSideButtons.add(historyButton);
+        addressSideButtons.add(settingsButton);
 
         root.addView(
                 bottomToolbar,
@@ -744,6 +779,11 @@ public final class MainActivity extends ComponentActivity implements
                     GeckoSession source,
                 LoadRequest request
             ) {
+                if (request.uri != null && request.uri.startsWith(HomePage.SCHEME)) {
+                    String uri = request.uri;
+                    runOnUiThread(() -> handleHomeAction(uri));
+                    return GeckoResult.deny();
+                }
                 if (isObsidianUri(request.uri)) {
                     handleSaveHandoff(
                             request.uri,
@@ -812,7 +852,7 @@ public final class MainActivity extends ComponentActivity implements
         session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
             @Override
             public void onPageStart(GeckoSession source, String url) {
-                Log.d(TAG, "Page start gen=" + generation + " current=" + isCurrentPageCallback(source, generation) + " " + url);
+                Log.d(TAG, "Page start gen=" + generation + " current=" + isCurrentPageCallback(source, generation) + " " + (url != null && url.startsWith("data:") ? "data:…" : url));
                 if (isCurrentPageCallback(source, generation)) {
                     documentRevision++;
                     currentPageTitle = null;
@@ -1162,31 +1202,128 @@ public final class MainActivity extends ComponentActivity implements
         setAddressText("");
         boolean dark = (getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        String pageBackground = dark ? "#121118" : "#fbfaff";
-        String cardBackground = dark ? "#1e1c27" : "#ffffff";
-        String textColor = dark ? "#f1effa" : "#29243d";
-        String borderColor = dark ? "#444052" : "#d9d4eb";
-        String accentColor = dark ? "#c8beff" : "#5846c5";
-        String html = "<!doctype html><meta name=\"viewport\" "
-                + "content=\"width=device-width,initial-scale=1\">"
-                + "<style>body{font:17px system-ui;padding:34px;line-height:1.55;"
-                + "color:" + textColor + ";background:" + pageBackground
-                + ";margin:0}main{max-width:620px;"
-                + "margin:auto}h1{font-size:30px;line-height:1.15;margin:0 0 14px}"
-                + ".card{background:" + cardBackground + ";border:1px solid "
-                + borderColor + ";border-radius:18px;"
-                + "padding:22px;box-shadow:0 8px 30px #35286b12}"
-                + "strong{color:" + accentColor + "}</style>"
-                + "<main><div class=\"card\">"
-                + "<h1>Clip a web page</h1>"
-                + "<p>Share a link from any app and choose "
-                + "<strong>Clip with Web Clipper</strong>, "
-                + "or tap the paste button below.</p>"
-                + "</div></main>";
+        String html = HomePage.html(HomePage.Theme.of(dark), lastClipForHome());
         loadPage(PageLoadRequest.preserve(
                 "data:text/html;charset=utf-8," + Uri.encode(html),
                 false
         ));
+    }
+
+    /** Shows the home page with the latest clip, closing any panel on top. */
+    private void goHome() {
+        selectWebsiteSurface();
+        showStartPage();
+    }
+
+    private HomePage.LastClip lastClipForHome() {
+        List<ClipHistoryEntry> entries =
+                HistoryCardModel.newestFirst(historyRepository.entries());
+        if (entries.isEmpty()) {
+            return null;
+        }
+        ClipHistoryEntry entry = entries.get(0);
+        NotePresence presence = notePresence.presence(entry.id());
+        int statusText;
+        int statusColor;
+        switch (HistoryCardModel.chip(entry, presence, System.currentTimeMillis())) {
+            case SAVED:
+                statusText = R.string.history_status_saved;
+                statusColor = R.color.clipper_success;
+                break;
+            case NOT_CONFIRMED:
+                statusText = R.string.history_status_unconfirmed;
+                statusColor = R.color.clipper_error;
+                break;
+            case SENT:
+                statusText = R.string.history_status_sent;
+                statusColor = R.color.clipper_sent;
+                break;
+            case SHARED:
+                statusText = R.string.history_status_shared;
+                statusColor = R.color.clipper_shared;
+                break;
+            default:
+                statusText = R.string.history_status_opened;
+                statusColor = R.color.clipper_text_muted;
+                break;
+        }
+        String url = entry.resolvedUrl() != null && !entry.resolvedUrl().isBlank()
+                ? entry.resolvedUrl()
+                : entry.originalUrl();
+        String host = HistoryCardModel.host(url);
+        String title = entry.title() != null && !entry.title().isBlank()
+                ? entry.title()
+                : host;
+        String note = entry.isSent() ? entry.noteLabel() : null;
+        HistoryCardModel.MissingNote missing = HistoryCardModel.missingNote(entry, presence);
+        String noteHint = missing == HistoryCardModel.MissingNote.REMOVED
+                ? getString(R.string.history_note_removed)
+                : missing == HistoryCardModel.MissingNote.NEVER_ARRIVED
+                ? getString(R.string.history_note_never_arrived)
+                : null;
+        boolean canOpenNote = presence.canOpenNote()
+                && entry.openUri() != null
+                && !entry.openUri().isBlank();
+        return new HomePage.LastClip(
+                entry.id(),
+                title,
+                host,
+                getString(statusText),
+                String.format(Locale.ROOT, "#%06X", 0xFFFFFF & getColor(statusColor)),
+                java.text.DateFormat.getDateTimeInstance(
+                        java.text.DateFormat.MEDIUM,
+                        java.text.DateFormat.SHORT
+                ).format(new java.util.Date(HistoryCardModel.activityTime(entry))),
+                note,
+                noteHint,
+                canOpenNote
+        );
+    }
+
+    /** Runs a button on the home page. Only the home page may send these. */
+    private void handleHomeAction(String uri) {
+        String current = navigation != null ? navigation.currentUrl() : null;
+        if (current == null || !current.startsWith("data:")) {
+            Log.w(TAG, "Ignoring a home-page link outside the home page");
+            return;
+        }
+        HomePage.Action action = HomePage.parseAction(uri);
+        if (action == null) {
+            return;
+        }
+        if (action.kind == HomePage.Action.Kind.HISTORY) {
+            showHistory();
+            return;
+        }
+        ClipHistoryEntry entry = findHistoryEntry(action.entryId);
+        if (entry == null) {
+            return;
+        }
+        if (action.kind == HomePage.Action.Kind.OPEN_PAGE) {
+            openHistoryPage(entry);
+        } else {
+            openHistoryNote(entry);
+        }
+    }
+
+    /**
+     * While the address bar is focused it takes the whole toolbar and offers
+     * paste; the other buttons come back when editing ends.
+     */
+    private void setAddressEditing(boolean editing) {
+        for (View button : addressSideButtons) {
+            button.setVisibility(editing ? View.GONE : View.VISIBLE);
+        }
+        pasteButton.setVisibility(editing ? View.VISIBLE : View.GONE);
+        if (!editing) {
+            InputMethodManager keyboard = getSystemService(InputMethodManager.class);
+            if (keyboard != null) {
+                keyboard.hideSoftInputFromWindow(addressInput.getWindowToken(), 0);
+            }
+            // Drop an abandoned edit, like a browser restores the page URL.
+            String current = navigation != null ? navigation.currentUrl() : null;
+            setAddressText(isWebUrl(current) ? current : "");
+        }
     }
 
     private void loadTypedUrl() {
@@ -1200,6 +1337,7 @@ public final class MainActivity extends ComponentActivity implements
             Toast.makeText(this, R.string.address_invalid, Toast.LENGTH_SHORT).show();
             return;
         }
+        addressInput.clearFocus();
         setAddressText(url);
         loadPage(PageLoadRequest.recorded(url, false, Origin.TYPED));
     }

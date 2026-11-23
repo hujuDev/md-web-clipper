@@ -7,6 +7,7 @@
     <string name="action_paste">Paste link</string>
     <string name="paste_no_link">The clipboard has no web link</string>
     <string name="address_invalid">Enter a web address like example.com</string>
+    <string name="action_home">Home</string>
     <string name="action_history">History</string>
     <string name="action_settings">Settings</string>
     <string name="action_show_clip">Show clip</string>
