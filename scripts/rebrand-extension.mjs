@@ -135,6 +135,10 @@ fs.writeFileSync(
       "html.is-firefox-mobile { font-size: 16px !important; }" +
       ".is-mobile .action-buttons #more-btn { display: flex !important; }" +
       ".is-mobile .action-buttons .share-btn { display: none !important; }" +
+      // On phones the menu is a bottom sheet (position: fixed), but the
+      // desktop #more-dropdown { bottom: 100% } wins and puts it above the
+      // screen. Anchor it to the bottom.
+      ".is-mobile #more-dropdown { bottom: 0 !important; margin-bottom: 0 !important; }" +
       "</style>\n</head>",
   ),
 );
