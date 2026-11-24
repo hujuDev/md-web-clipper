@@ -112,15 +112,19 @@ final class HomePage {
                 .append("content=\"width=device-width,initial-scale=1\">")
                 .append("<style>")
                 .append("*{-webkit-tap-highlight-color:transparent}")
-                .append("body{font:16px system-ui,sans-serif;margin:0;padding:28px 0 24px;")
+                .append("html,body{height:100%}")
+                .append("body{font:16px system-ui,sans-serif;margin:0;box-sizing:border-box;")
+                .append("padding:28px 0 20px;")
                 .append("color:").append(theme.text).append(";background:").append(theme.page).append('}')
-                .append("main{max-width:640px;margin:auto}")
+                .append("main{max-width:640px;margin:auto;min-height:100%;display:flex;")
+                .append("flex-direction:column}")
+                .append(".spacer{flex:1}")
                 .append(".intro{padding:0 20px}")
                 .append("h1{font-size:28px;font-weight:600;margin:0 0 6px}")
                 .append(".sub{color:").append(theme.muted).append(";font-size:15px;line-height:1.45;margin:0}")
                 .append("strong{color:").append(theme.text).append(";font-weight:600}")
-                .append(".primary{display:flex;align-items:center;justify-content:center;gap:8px;")
-                .append("margin:20px 20px 0;height:50px;")
+                .append(".primary{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;")
+                .append("margin:16px 20px 0;height:50px;")
                 .append("border-radius:25px;text-align:center;text-decoration:none;font-weight:600;")
                 .append("background:").append(theme.accent).append(";color:").append(theme.onAccent).append('}')
                 .append(".primary:active{opacity:.85}")
@@ -154,9 +158,7 @@ final class HomePage {
                 .append("</style><main><div class=\"intro\">")
                 .append("<h1>Web Clipper</h1>")
                 .append("<p class=\"sub\">Share a link to <strong>Web Clipper</strong> from any ")
-                .append("app, or paste one to clip it into Obsidian.</p></div>")
-                .append("<a class=\"primary\" href=\"").append(SCHEME)
-                .append("paste\">").append(PASTE_ICON).append("Paste link and clip</a>");
+                .append("app, or paste one to clip it into Obsidian.</p></div>");
         if (recent != null && !recent.isEmpty()) {
             html.append("<p class=\"label\">Recent</p>");
             for (Item item : recent) {
@@ -185,7 +187,20 @@ final class HomePage {
             html.append("<a class=\"all\" href=\"").append(SCHEME)
                     .append("history\">All history</a>");
         }
-        return html.append("</main>").toString();
+        // The paste button sits at the bottom, within thumb reach. Recent
+        // rows that would push it or All history off screen are hidden, so
+        // the page never scrolls (it re-fits on rotation).
+        return html.append("<div class=\"spacer\"></div><a class=\"primary\" href=\"")
+                .append(SCHEME).append("paste\">").append(PASTE_ICON)
+                .append("Paste link and clip</a></main>")
+                .append("<script>(function(){")
+                .append("var rows=[].slice.call(document.querySelectorAll('.row'));")
+                .append("var root=document.documentElement;")
+                .append("function fit(){rows.forEach(function(r){r.style.display=''});")
+                .append("for(var i=rows.length-1;i>0&&root.scrollHeight>innerHeight;i--)")
+                .append("rows[i].style.display='none'}")
+                .append("fit();addEventListener('resize',fit)})()</script>")
+                .toString();
     }
 
     /** The action a home-page link asks for, or null if it isn't one. */

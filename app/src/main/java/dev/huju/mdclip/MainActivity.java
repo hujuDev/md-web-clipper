@@ -1722,7 +1722,7 @@ public final class MainActivity extends ComponentActivity implements
         showStartPage();
     }
 
-    private static final int HOME_RECENT_ROWS = 5;
+    private static final int HOME_RECENT_ROWS = 10;
 
     private List<HomePage.Item> recentForHome() {
         List<HomePage.Item> items = new ArrayList<>();
