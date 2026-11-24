@@ -25,7 +25,8 @@ final class SettingsPanel extends LinearLayout {
 
         void onClearVaultFolder();
 
-        void onOpenClipperSettings();
+        /** Opens the clipper's own settings page at a section, e.g. "reader". */
+        void onOpenClipperSettings(String section);
 
         void onAutoOpenClipperChanged(boolean enabled);
 
@@ -99,14 +100,24 @@ final class SettingsPanel extends LinearLayout {
         header.title.setText(R.string.settings_title);
         content.removeAllViews();
 
+        // What ends up in the note: the clipper's own settings, one row per
+        // section of its settings page.
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_clipper_section)));
-        content.addView(row(
-                getContext().getString(R.string.settings_clipper_title),
-                getContext().getString(R.string.settings_clipper_summary),
-                view -> listener.onOpenClipperSettings()
-        ));
-        content.addView(Ui.divider(getContext(), 20));
+        addClipperRow(R.string.settings_clipper_general_title,
+                R.string.settings_clipper_general_summary, "general", true);
+        addClipperRow(R.string.settings_clipper_properties_title,
+                R.string.settings_clipper_properties_summary, "properties", true);
+        addClipperRow(R.string.settings_clipper_highlighter_title,
+                R.string.settings_clipper_highlighter_summary, "highlighter", true);
+        addClipperRow(R.string.settings_clipper_reader_title,
+                R.string.settings_clipper_reader_summary, "reader", true);
+        addClipperRow(R.string.settings_clipper_interpreter_title,
+                R.string.settings_clipper_interpreter_summary, "interpreter", false);
+
+        // How the app behaves.
+        content.addView(Ui.sectionLabel(getContext(),
+                getContext().getString(R.string.settings_opening_section)));
         content.addView(switchRow(
                 getContext().getString(R.string.settings_auto_open_title),
                 getContext().getString(R.string.settings_auto_open_summary),
@@ -155,11 +166,9 @@ final class SettingsPanel extends LinearLayout {
                 getContext().getString(R.string.settings_vault_summary), 13,
                 R.color.clipper_text_muted);
         vaultHelp.setLineSpacing(0, 1.12f);
-        vaultHelp.setPadding(dp(20), dp(6), dp(20), 0);
+        vaultHelp.setPadding(dp(20), dp(6), dp(20), dp(12));
         content.addView(vaultHelp);
-
-        content.addView(Ui.sectionLabel(getContext(),
-                getContext().getString(R.string.settings_sync_section)));
+        content.addView(Ui.divider(getContext(), 20));
         content.addView(switchRow(
                 getContext().getString(R.string.settings_file_title),
                 settingsFileLabel != null
@@ -184,6 +193,17 @@ final class SettingsPanel extends LinearLayout {
                 getContext().getString(R.string.about_version, versionName),
                 view -> showAbout()
         ));
+    }
+
+    private void addClipperRow(int title, int summary, String section, boolean divider) {
+        content.addView(row(
+                getContext().getString(title),
+                getContext().getString(summary),
+                view -> listener.onOpenClipperSettings(section)
+        ));
+        if (divider) {
+            content.addView(Ui.divider(getContext(), 20));
+        }
     }
 
     /** Updates the followed settings file; null means sync is off. */

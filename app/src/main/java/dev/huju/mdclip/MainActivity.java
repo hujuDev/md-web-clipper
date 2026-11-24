@@ -523,8 +523,8 @@ public final class MainActivity extends ComponentActivity implements
                     }
 
                     @Override
-                    public void onOpenClipperSettings() {
-                        openClipperSettings(null, true);
+                    public void onOpenClipperSettings(String section) {
+                        openClipperSettings(section, true);
                     }
 
                     @Override

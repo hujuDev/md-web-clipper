@@ -161,7 +161,7 @@ settingsHtml =
   '<div class="setting-item"><div class="setting-item-info">' +
   '<div class="setting-item-name">Settings sync</div>' +
   '<div class="setting-item-description">To share templates and settings with the desktop ' +
-  "extension, use the app's Settings &rsaquo; Settings sync. It keeps them in a file in your vault.</div>" +
+  "extension, turn on Sync clipper settings in the app's Settings (Vault and sync). It keeps them in a file in your vault.</div>" +
   "</div></div>" +
   settingsHtml.slice(exportItem);
 settingsHtml = settingsHtml.replace(
