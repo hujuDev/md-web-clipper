@@ -901,6 +901,12 @@ public final class MainActivity extends ComponentActivity implements
         postToClipper("getState", null);
     }
 
+    /**
+     * The document the page session is loading or showed last. A new session
+     * first loads about:blank, whose "page stop" comes before the real page.
+     */
+    private String loadingDocumentUrl;
+
     /** A page whose auto reading view waits for the clipper to connect. */
     private long pendingAutoReaderGeneration = -1;
 
@@ -908,7 +914,8 @@ public final class MainActivity extends ComponentActivity implements
         if (!AppSettings.openInReader(this)
                 || autoReaderGeneration == generation
                 || navigation == null
-                || !isWebUrl(navigation.currentUrl())) {
+                || !isWebUrl(navigation.currentUrl())
+                || !isWebUrl(loadingDocumentUrl)) {
             return;
         }
         if (clipperPort == null) {
@@ -927,7 +934,7 @@ public final class MainActivity extends ComponentActivity implements
     /** Stores the site's icon for history, once per host every couple of weeks. */
     private void maybeFetchFavicon() {
         String url = navigation != null ? navigation.currentUrl() : null;
-        if (!isWebUrl(url)) {
+        if (!isWebUrl(url) || !isWebUrl(loadingDocumentUrl)) {
             return;
         }
         String host = HistoryCardModel.host(url);
@@ -1451,6 +1458,7 @@ public final class MainActivity extends ComponentActivity implements
                 }
                 if (isCurrentPageCallback(source, generation)) {
                     interceptedLoadGeneration = -1;
+                    loadingDocumentUrl = url;
                     documentRevision++;
                     currentPageTitle = null;
                     if (popupSession != null
