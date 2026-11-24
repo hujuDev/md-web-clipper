@@ -5,8 +5,11 @@
 //   { action: "getState" | "toggleReader" | "toggleHighlighter" }
 //   { action: "setReader", enabled: boolean }
 //   { action: "getFavicon", host: string }
+//   { action: "importSettings", json: string }  (an "Export all settings" file)
 // Replies and pushes: { type: "state", reader: boolean, highlighter: boolean }
 //   and { type: "favicon", host: string, iconUrl: string | null }
+//   and { type: "settingsImported", ok: boolean, error?: string }
+import { compressToUTF16 } from 'lz-string';
 let androidPort: any = null;
 let androidRetryDelay = 500;
 
@@ -84,7 +87,47 @@ async function androidFaviconUrl(tabId: number): Promise<string | null> {
 	}
 }
 
+// Same steps as the settings page's "Import all settings", without its
+// confirm(): the user opted in to this file in the app.
+async function androidImportSettings(json: string): Promise<void> {
+	const settings = JSON.parse(json);
+	if (!settings || typeof settings !== 'object' || Array.isArray(settings)
+			|| !Array.isArray(settings.template_list)) {
+		throw new Error('Not a Web Clipper settings export');
+	}
+	for (const id of settings.template_list) {
+		const key = `template_${id}`;
+		const value = settings[key];
+		if (value === undefined) continue;
+		const compressed = Array.isArray(value) && value.every((chunk: any) => typeof chunk === 'string');
+		if (!compressed) {
+			const data = compressToUTF16(JSON.stringify(value));
+			const chunks: string[] = [];
+			for (let i = 0; i < data.length; i += 8000) {
+				chunks.push(data.slice(i, i + 8000));
+			}
+			settings[key] = chunks;
+		}
+	}
+	await browser.storage.sync.clear();
+	await browser.storage.sync.set(settings);
+}
+
 async function androidHandle(message: any): Promise<void> {
+	if (message?.action === 'importSettings') {
+		let reply: any;
+		try {
+			await androidImportSettings(String(message.json ?? ''));
+			reply = { type: 'settingsImported', ok: true };
+		} catch (error: any) {
+			console.error('Android bridge: settings import failed', error);
+			reply = { type: 'settingsImported', ok: false, error: String(error?.message ?? error) };
+		}
+		try {
+			androidPort?.postMessage(reply);
+		} catch {}
+		return;
+	}
 	const tabId = await androidActiveTabId();
 	if (message?.action === 'getFavicon') {
 		const iconUrl = tabId ? await androidFaviconUrl(tabId) : null;

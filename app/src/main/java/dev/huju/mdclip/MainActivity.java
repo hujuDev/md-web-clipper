@@ -110,6 +110,12 @@ public final class MainActivity extends ComponentActivity implements
     private long autoReaderGeneration = -1;
     private static final String NATIVE_APP = "webclipper";
     private FaviconStore favicons;
+    private SettingsFileSync settingsFileSync;
+    private final ActivityResultLauncher<String[]> settingsFilePicker =
+            registerForActivityResult(
+                    new ActivityResultContracts.OpenDocument(),
+                    this::onSettingsFilePicked
+            );
     private ImageButton historyButton;
     private ImageButton pageMenuButton;
     private ImageButton settingsButton;
@@ -216,6 +222,24 @@ public final class MainActivity extends ComponentActivity implements
         historyRepository = ClipHistoryRepositories.create(this);
         notePresence = new NotePresenceTracker(this, historyRepository);
         favicons = new FaviconStore(this);
+        settingsFileSync = new SettingsFileSync(this, this::sendSettingsToClipper,
+                new SettingsFileSync.Listener() {
+                    @Override
+                    public void onSettingsApplied(String fileName) {
+                        // Reload an open clipper page so it shows the new templates.
+                        if (popupSession != null && popupSession.isOpen()) {
+                            popupSession.reload();
+                        }
+                        Toast.makeText(MainActivity.this,
+                                getString(R.string.settings_file_applied, fileName),
+                                Toast.LENGTH_SHORT).show();
+                    }
+
+                    @Override
+                    public void onSettingsSyncProblem(String message) {
+                        Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                    }
+                });
         if (savedInstanceState != null) {
             currentHistoryEntryId = savedInstanceState.getString(
                     STATE_HISTORY_ENTRY_ID
@@ -284,6 +308,7 @@ public final class MainActivity extends ComponentActivity implements
     @Override
     protected void onResume() {
         super.onResume();
+        settingsFileSync.check();
         ensurePageSessionReady();
         restorePendingRepaint();
         setPopupSessionActive(isClipSurfaceVisible());
@@ -424,6 +449,7 @@ public final class MainActivity extends ComponentActivity implements
                 vaultFolderLabel(AppSettings.vaultFolderUri(this)),
                 AppSettings.autoOpenClipper(this),
                 AppSettings.openInReader(this),
+                settingsFileSync.displayName(AppSettings.settingsFileUri(this)),
                 new SettingsPanel.Listener() {
                     @Override
                     public void onClose() {
@@ -462,6 +488,15 @@ public final class MainActivity extends ComponentActivity implements
                     @Override
                     public void onOpenInReaderChanged(boolean enabled) {
                         AppSettings.setOpenInReader(MainActivity.this, enabled);
+                    }
+
+                    @Override
+                    public void onSettingsFileSyncChanged(boolean enabled) {
+                        if (enabled) {
+                            settingsFilePicker.launch(new String[] {"*/*"});
+                        } else {
+                            stopSettingsFileSync();
+                        }
                     }
                 }
         );
@@ -876,6 +911,12 @@ public final class MainActivity extends ComponentActivity implements
                 return;
             }
             org.json.JSONObject state = (org.json.JSONObject) message;
+            if ("settingsImported".equals(state.optString("type"))) {
+                boolean ok = state.optBoolean("ok");
+                String error = state.optString("error", null);
+                runOnUiThread(() -> settingsFileSync.onImported(ok, error));
+                return;
+            }
             if ("favicon".equals(state.optString("type"))) {
                 String host = state.optString("host", null);
                 String iconUrl = state.isNull("iconUrl") ? null : state.optString("iconUrl", null);
@@ -897,6 +938,7 @@ public final class MainActivity extends ComponentActivity implements
             runOnUiThread(() -> {
                 if (clipperPort == port) {
                     clipperPort = null;
+                    settingsFileSync.onClipperDisconnected();
                     updatePageTools();
                 }
             });
@@ -909,6 +951,7 @@ public final class MainActivity extends ComponentActivity implements
             runOnUiThread(() -> {
                 clipperPort = port;
                 port.setDelegate(clipperPortDelegate);
+                settingsFileSync.check();
                 requestPageToolsState();
                 updatePageTools();
             });
@@ -2386,6 +2429,63 @@ public final class MainActivity extends ComponentActivity implements
                 historyPanel.render(historyRepository.entries());
             }
         });
+    }
+
+    /** Hands a settings export to the clipper; false if it isn't connected. */
+    private boolean sendSettingsToClipper(String json) {
+        if (clipperPort == null) {
+            return false;
+        }
+        try {
+            org.json.JSONObject message = new org.json.JSONObject();
+            message.put("action", "importSettings");
+            message.put("json", json);
+            clipperPort.postMessage(message);
+            return true;
+        } catch (org.json.JSONException | RuntimeException error) {
+            Log.w(TAG, "Could not send settings to the clipper", error);
+            return false;
+        }
+    }
+
+    private void onSettingsFilePicked(Uri uri) {
+        if (uri == null) {
+            // Cancelled: the switch goes back to how it was.
+            settingsPanel.setSettingsFileLabel(
+                    settingsFileSync.displayName(AppSettings.settingsFileUri(this)));
+            return;
+        }
+        try {
+            getContentResolver().takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (SecurityException error) {
+            Log.w(TAG, "Could not keep access to the settings file", error);
+        }
+        releaseSettingsFile();
+        AppSettings.setSettingsFileUri(this, uri.toString());
+        settingsFileSync.reset();
+        settingsPanel.setSettingsFileLabel(settingsFileSync.displayName(uri.toString()));
+        settingsFileSync.check();
+    }
+
+    private void stopSettingsFileSync() {
+        releaseSettingsFile();
+        AppSettings.setSettingsFileUri(this, null);
+        settingsFileSync.reset();
+        settingsPanel.setSettingsFileLabel(null);
+    }
+
+    private void releaseSettingsFile() {
+        String previous = AppSettings.settingsFileUri(this);
+        if (previous == null) {
+            return;
+        }
+        try {
+            getContentResolver().releasePersistableUriPermission(
+                    Uri.parse(previous), Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (SecurityException ignored) {
+            // Already gone.
+        }
     }
 
     private void onVaultFolderPicked(Uri uri) {

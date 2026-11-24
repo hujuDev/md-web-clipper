@@ -11,6 +11,8 @@ final class AppSettings {
     private static final String VAULT_FOLDER_KEY = "vault_folder_uri";
     private static final String AUTO_OPEN_CLIPPER_KEY = "auto_open_clipper";
     private static final String OPEN_IN_READER_KEY = "open_in_reader";
+    private static final String SETTINGS_FILE_KEY = "settings_file_uri";
+    private static final String SETTINGS_FILE_HASH_KEY = "settings_file_hash";
 
     enum ThemeMode {
         SYSTEM("system"),
@@ -60,6 +62,34 @@ final class AppSettings {
 
     static void setOpenInReader(Context context, boolean enabled) {
         preferences(context).edit().putBoolean(OPEN_IN_READER_KEY, enabled).apply();
+    }
+
+    /** The clipper settings file the app follows (opt-in), or null. */
+    static String settingsFileUri(Context context) {
+        return preferences(context).getString(SETTINGS_FILE_KEY, null);
+    }
+
+    static void setSettingsFileUri(Context context, String uri) {
+        putOrRemove(context, SETTINGS_FILE_KEY, uri);
+    }
+
+    /** SHA-256 of the settings file content last applied to the clipper. */
+    static String settingsFileHash(Context context) {
+        return preferences(context).getString(SETTINGS_FILE_HASH_KEY, null);
+    }
+
+    static void setSettingsFileHash(Context context, String hash) {
+        putOrRemove(context, SETTINGS_FILE_HASH_KEY, hash);
+    }
+
+    private static void putOrRemove(Context context, String key, String value) {
+        SharedPreferences.Editor editor = preferences(context).edit();
+        if (value == null) {
+            editor.remove(key);
+        } else {
+            editor.putString(key, value);
+        }
+        editor.apply();
     }
 
     /** The document-tree URI of the vault folder the user granted, or null. */

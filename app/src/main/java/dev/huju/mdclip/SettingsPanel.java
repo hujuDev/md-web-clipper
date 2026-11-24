@@ -30,6 +30,9 @@ final class SettingsPanel extends LinearLayout {
         void onAutoOpenClipperChanged(boolean enabled);
 
         void onOpenInReaderChanged(boolean enabled);
+
+        /** On: let the user pick a file. Off: stop following it. */
+        void onSettingsFileSyncChanged(boolean enabled);
     }
 
     private final Listener listener;
@@ -40,6 +43,7 @@ final class SettingsPanel extends LinearLayout {
     private boolean autoOpenClipper;
     private boolean openInReader;
     private String vaultFolderLabel;
+    private String settingsFileLabel;
     private boolean showingAbout;
 
     SettingsPanel(
@@ -49,9 +53,11 @@ final class SettingsPanel extends LinearLayout {
             String vaultFolderLabel,
             boolean autoOpenClipper,
             boolean openInReader,
+            String settingsFileLabel,
             Listener listener
     ) {
         super(context);
+        this.settingsFileLabel = settingsFileLabel;
         this.autoOpenClipper = autoOpenClipper;
         this.openInReader = openInReader;
         this.vaultFolderLabel = vaultFolderLabel;
@@ -118,6 +124,15 @@ final class SettingsPanel extends LinearLayout {
                     listener.onOpenInReaderChanged(enabled);
                 }
         ));
+        content.addView(Ui.divider(getContext(), 20));
+        content.addView(switchRow(
+                getContext().getString(R.string.settings_file_title),
+                settingsFileLabel != null
+                        ? getContext().getString(R.string.settings_file_following, settingsFileLabel)
+                        : getContext().getString(R.string.settings_file_summary),
+                settingsFileLabel != null,
+                listener::onSettingsFileSyncChanged
+        ));
 
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_appearance)));
@@ -157,6 +172,14 @@ final class SettingsPanel extends LinearLayout {
                 getContext().getString(R.string.about_version, versionName),
                 view -> showAbout()
         ));
+    }
+
+    /** Updates the followed settings file; null means sync is off. */
+    void setSettingsFileLabel(String label) {
+        settingsFileLabel = label;
+        if (!showingAbout) {
+            showSettings();
+        }
     }
 
     /** Updates the shown vault folder; null means none is granted. */

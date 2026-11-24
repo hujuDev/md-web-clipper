@@ -121,4 +121,11 @@
     <string name="menu_copy_link">Copy link</string>
     <string name="toast_no_browser">No browser app found</string>
     <string name="toast_link_copied">Link copied</string>
+    <string name="settings_file_title">Sync settings from a file</string>
+    <string name="settings_file_summary">Off. Pick an “Export all settings” file, for example in your vault. The clipper then follows it whenever it changes.</string>
+    <string name="settings_file_following">Following %1$s</string>
+    <string name="settings_file_fallback_name">the settings file</string>
+    <string name="settings_file_applied">Clipper settings updated from %1$s</string>
+    <string name="settings_file_invalid">%1$s isn’t a Web Clipper settings export</string>
+    <string name="settings_file_unreadable">Can’t read %1$s. Pick it again in Settings.</string>
 </resources>
