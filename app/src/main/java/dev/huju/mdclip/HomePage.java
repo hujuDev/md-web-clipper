@@ -16,6 +16,12 @@ import java.util.List;
 final class HomePage {
     static final String SCHEME = "webclipper:";
     /** Material Icons "description" (Apache 2.0), matching the native Open note pill. */
+    /** Material Icons "content_paste" (Apache 2.0), the same as the address bar's paste button. */
+    private static final String PASTE_ICON = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">"
+            + "<path d=\"M19 2h-4.18C14.4.84 13.3 0 12 0s-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14"
+            + "c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 18H5V4"
+            + "h2v3h10V4h2v16z\"/></svg>";
+
     private static final String NOTE_ICON = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">"
             + "<path d=\"M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6z"
             + "m2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z\"/></svg>";
@@ -113,10 +119,12 @@ final class HomePage {
                 .append("h1{font-size:28px;font-weight:600;margin:0 0 6px}")
                 .append(".sub{color:").append(theme.muted).append(";font-size:15px;line-height:1.45;margin:0}")
                 .append("strong{color:").append(theme.text).append(";font-weight:600}")
-                .append(".primary{display:block;margin:20px 20px 0;height:50px;line-height:50px;")
+                .append(".primary{display:flex;align-items:center;justify-content:center;gap:8px;")
+                .append("margin:20px 20px 0;height:50px;")
                 .append("border-radius:25px;text-align:center;text-decoration:none;font-weight:600;")
                 .append("background:").append(theme.accent).append(";color:").append(theme.onAccent).append('}')
                 .append(".primary:active{opacity:.85}")
+                .append(".primary svg{width:20px;height:20px;fill:currentColor}")
                 .append(".label{font-size:12px;letter-spacing:.06em;text-transform:uppercase;")
                 .append("font-weight:500;color:").append(theme.muted).append(";margin:30px 20px 4px}")
                 .append(".row{position:relative;display:flex;align-items:center;min-height:72px}")
@@ -148,7 +156,7 @@ final class HomePage {
                 .append("<p class=\"sub\">Share a link to <strong>Web Clipper</strong> from any ")
                 .append("app, or paste one to clip it into Obsidian.</p></div>")
                 .append("<a class=\"primary\" href=\"").append(SCHEME)
-                .append("paste\">Paste link and clip</a>");
+                .append("paste\">").append(PASTE_ICON).append("Paste link and clip</a>");
         if (recent != null && !recent.isEmpty()) {
             html.append("<p class=\"label\">Recent</p>");
             for (Item item : recent) {

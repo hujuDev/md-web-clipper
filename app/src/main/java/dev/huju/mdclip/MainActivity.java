@@ -754,16 +754,33 @@ public final class MainActivity extends ComponentActivity implements
     }
 
     /**
-     * Hands the page to the user's default browser. The selector keeps
-     * Android from offering this app, which also handles web links.
+     * Hands the page to the user's default browser: the app Android picks for
+     * a plain web link. If that is this app or the "choose an app" screen,
+     * a chooser without this app is shown instead.
      */
     private void openInBrowser(String url) {
-        Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        Uri uri = Uri.parse(url);
+        Intent view = new Intent(Intent.ACTION_VIEW, uri)
                 .addCategory(Intent.CATEGORY_BROWSABLE);
-        view.setSelector(Intent.makeMainSelectorActivity(
-                Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER));
+        android.content.pm.PackageManager packages = getPackageManager();
+        android.content.pm.ResolveInfo preferred = packages.resolveActivity(
+                view, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+        String browser = preferred != null && preferred.activityInfo != null
+                ? preferred.activityInfo.packageName
+                : null;
         try {
-            startActivity(view);
+            if (browser != null
+                    && !browser.equals(getPackageName())
+                    && !browser.equals("android")) {
+                startActivity(new Intent(view).setPackage(browser));
+                return;
+            }
+            List<android.os.Parcelable> excluded = new ArrayList<>();
+            excluded.add(new android.content.ComponentName(this, MainActivity.class));
+            Intent chooser = Intent.createChooser(view, getString(R.string.menu_open_in_browser))
+                    .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS,
+                            excluded.toArray(new android.os.Parcelable[0]));
+            startActivity(chooser);
         } catch (android.content.ActivityNotFoundException error) {
             Toast.makeText(this, R.string.toast_no_browser, Toast.LENGTH_SHORT).show();
         }
