@@ -100,10 +100,8 @@
     <string name="about_description">A standalone Android bridge for sharing web pages to the Obsidian Web Clipper and saving them as Markdown.</string>
     <string name="about_privacy">Clip history stays in this app. Native history stores URLs, titles, and note targets, never clipped page content.</string>
     <string name="settings_clipper_section">Clipper</string>
-    <string name="settings_clipper_intro">The clipper is the Obsidian Web Clipper extension running inside this app. Its own settings decide what goes into your notes and work just like on the desktop. Everything else on this page is about the app.</string>
+    <string name="settings_clipper_intro">The clipper in this app is the Obsidian Web Clipper browser extension. Its settings work just like in your browser: templates, properties, highlighter, reading view and interpreter. Everything else on this page is about the app.</string>
     <string name="settings_sync_section">Settings sync</string>
-    <string name="settings_clipper_title">Clipper settings</string>
-    <string name="settings_clipper_summary">Templates, properties, highlighter, reading view, interpreter</string>
     <string name="settings_opening_section">Opening pages</string>
     <string name="settings_auto_open_title">Open the clip view automatically</string>
     <string name="settings_auto_open_summary">When a shared or pasted link has loaded. Turn off to see the page first.</string>

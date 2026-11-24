@@ -196,7 +196,7 @@ final class SettingsPanel extends LinearLayout {
         card.setClipToOutline(true);
 
         LinearLayout info = new LinearLayout(getContext());
-        info.setPadding(dp(16), dp(14), dp(20), dp(6));
+        info.setPadding(dp(16), dp(14), dp(20), dp(4));
         android.widget.ImageView icon = new android.widget.ImageView(getContext());
         icon.setImageResource(R.drawable.ic_info);
         icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -211,15 +211,31 @@ final class SettingsPanel extends LinearLayout {
         info.addView(text, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         card.addView(info);
 
-        View button = row(
-                getContext().getString(R.string.settings_clipper_title),
-                getContext().getString(R.string.settings_clipper_summary),
-                view -> listener.onOpenClipperSettings(null)
-        );
-        button.setBackgroundResource(R.drawable.bg_card_row);
-        button.setPadding(dp(48), button.getPaddingTop(), button.getPaddingRight(),
-                button.getPaddingBottom());
-        card.addView(button);
+        // A real button, so it's clearly the way in.
+        Button open = Ui.textButton(getContext(), R.string.settings_clipper_open);
+        open.setBackgroundResource(R.drawable.bg_soft_button);
+        open.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        open.setPadding(dp(14), 0, dp(14), 0);
+        open.setCompoundDrawablePadding(dp(10));
+        android.graphics.drawable.Drawable gear = getContext().getDrawable(R.drawable.ic_settings);
+        android.graphics.drawable.Drawable chevron = getContext().getDrawable(R.drawable.ic_chevron_right);
+        int primary = getContext().getColor(R.color.clipper_primary);
+        if (gear != null) {
+            gear = gear.mutate();
+            gear.setTint(primary);
+            gear.setBounds(0, 0, dp(20), dp(20));
+        }
+        if (chevron != null) {
+            chevron = chevron.mutate();
+            chevron.setTint(primary);
+            chevron.setBounds(0, 0, dp(20), dp(20));
+        }
+        open.setCompoundDrawablesRelative(gear, null, chevron, null);
+        open.setOnClickListener(view -> listener.onOpenClipperSettings(null));
+        LayoutParams openParams = new LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
+        openParams.setMargins(dp(14), dp(6), dp(14), dp(14));
+        card.addView(open, openParams);
 
         LayoutParams cardParams = new LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
