@@ -124,6 +124,21 @@ if (logoLeftIn.length > 0 || replacedLogos < 5) {
 }
 console.log(`Replaced ${replacedLogos} Obsidian logos with the paper clip`);
 
+// The app's page tool row under the clipper has Reader and Highlight, so hide
+// the clipper header's copies. The template picker, variables and settings stay.
+const popupPath = path.join(targetDir, "popup.html");
+const popupHtml = fs.readFileSync(popupPath, "utf8");
+if (!popupHtml.includes('id="highlighter-mode"') || !popupHtml.includes('id="reader-mode"') || !popupHtml.includes("</head>")) {
+  throw new Error("popup.html no longer has the highlighter and reader header buttons");
+}
+fs.writeFileSync(
+  popupPath,
+  popupHtml.replace(
+    "</head>",
+    "<style>#highlighter-mode, #reader-mode { display: none !important; }</style>\n</head>",
+  ),
+);
+
 // Upstream calls showError('failedToToggleHighlighter') without defining the
 // message, so the popup shows the raw key. Add an English fallback.
 const englishMessagesPath = path.join(targetDir, "_locales", "en", "messages.json");
