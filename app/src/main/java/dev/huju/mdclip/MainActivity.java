@@ -92,6 +92,8 @@ public final class MainActivity extends ComponentActivity implements
     private boolean popupIsAuxiliary;
     /** That page was opened from the clip view, so closing it reopens the clipper. */
     private boolean auxiliaryReturnsToClip;
+    /** The extension page was opened from the app's Settings; back returns there. */
+    private boolean auxiliaryReturnsToSettings;
     private EditText addressInput;
     private ImageButton pasteButton;
     /** Toolbar buttons hidden while the address bar is being edited. */
@@ -522,7 +524,7 @@ public final class MainActivity extends ComponentActivity implements
 
                     @Override
                     public void onOpenClipperSettings() {
-                        openClipperSettings();
+                        openClipperSettings(null, true);
                     }
 
                     @Override
@@ -1154,8 +1156,13 @@ public final class MainActivity extends ComponentActivity implements
     private void setPopupAuxiliary(boolean auxiliary, boolean returnsToClip) {
         popupIsAuxiliary = auxiliary;
         auxiliaryReturnsToClip = auxiliary && returnsToClip;
+        if (!auxiliary) {
+            auxiliaryReturnsToSettings = false;
+        }
         if (popupHeader != null) {
-            popupHeader.title.setText(auxiliaryReturnsToClip
+            popupHeader.title.setText(auxiliaryReturnsToSettings
+                    ? R.string.popup_back_to_settings
+                    : auxiliaryReturnsToClip
                     ? R.string.popup_back_to_clipper
                     : R.string.action_back);
             popupHeader.view.setVisibility(auxiliary ? View.VISIBLE : View.GONE);
@@ -1165,12 +1172,16 @@ public final class MainActivity extends ComponentActivity implements
     /** Leaves an extension page; back to a fresh clipper if it came from one. */
     private void closeAuxiliaryPopup() {
         boolean reopenClipper = auxiliaryReturnsToClip;
+        boolean reopenSettings = auxiliaryReturnsToSettings;
         discardPopup();
         // tabs.create made the extension page Gecko's active tab. Hand that
         // back to the page, or the clipper has no tab to clip and the page
         // stays inactive (frozen).
         setPageSessionActive(true);
-        if (reopenClipper) {
+        if (reopenSettings) {
+            selectWebsiteSurface();
+            showSettings();
+        } else if (reopenClipper) {
             openClipper();
         }
     }
@@ -2894,11 +2905,24 @@ public final class MainActivity extends ComponentActivity implements
         openClipperSettings();
     }
 
-    /** Shows the bundled clipper's own settings page (templates, properties). */
     private void openClipperSettings() {
+        openClipperSettings(null, false);
+    }
+
+    /**
+     * Shows the bundled clipper's own settings page, optionally at one of its
+     * sections (general, properties, highlighter, reader, interpreter).
+     */
+    private void openClipperSettings(String section, boolean fromAppSettings) {
         String optionsUrl = clipperExtension != null
                 ? clipperExtension.metaData.optionsPageUrl
                 : null;
+        if (optionsUrl != null && section != null) {
+            optionsUrl = Uri.parse(optionsUrl).buildUpon()
+                    .appendQueryParameter("section", section)
+                    .build()
+                    .toString();
+        }
         if (optionsUrl == null) {
             Toast.makeText(
                     this,
@@ -2910,6 +2934,10 @@ public final class MainActivity extends ComponentActivity implements
         hideSettings();
         GeckoSession session = createDetachedSession(currentClipContext());
         showSessionInPopup(session);
+        if (fromAppSettings) {
+            auxiliaryReturnsToSettings = true;
+            setPopupAuxiliary(true, false);
+        }
         session.loadUri(optionsUrl);
     }
 
