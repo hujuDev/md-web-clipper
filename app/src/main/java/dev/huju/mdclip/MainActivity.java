@@ -501,7 +501,7 @@ public final class MainActivity extends ComponentActivity implements
         pageToolsRow = new LinearLayout(this);
         pageToolsRow.setOrientation(LinearLayout.HORIZONTAL);
         pageToolsRow.setGravity(Gravity.CENTER_VERTICAL);
-        pageToolsRow.setPadding(dp(10), dp(6), dp(10), dp(2));
+        pageToolsRow.setPadding(dp(10), dp(6), dp(10), dp(6));
         pageToolsRow.setBackgroundColor(getColor(R.color.clipper_surface));
         readerChip = toolChip(R.drawable.ic_reader, R.string.tool_reader);
         readerChip.setOnClickListener(view -> sendPageTool("toggleReader"));
@@ -639,7 +639,7 @@ public final class MainActivity extends ComponentActivity implements
             }
         });
         LinearLayout.LayoutParams toggleParams =
-                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40));
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
         pageToolsRow.addView(surfaceToggleButton, toggleParams);
         addressSideButtons.add(homeButton);
         addressSideButtons.add(historyButton);
