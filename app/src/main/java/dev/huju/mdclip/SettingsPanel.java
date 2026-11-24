@@ -100,22 +100,40 @@ final class SettingsPanel extends LinearLayout {
         header.title.setText(R.string.settings_title);
         content.removeAllViews();
 
-        // What ends up in the note: the clipper's own settings, one row per
-        // section of its settings page.
+        // The clipper's own settings (what ends up in the note) are the Web
+        // Clipper's settings page, shared with the desktop extension. The rest
+        // of this page is about the app.
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_clipper_section)));
-        addClipperRow(R.string.settings_clipper_general_title,
-                R.string.settings_clipper_general_summary, "general", true);
-        addClipperRow(R.string.settings_clipper_properties_title,
-                R.string.settings_clipper_properties_summary, "properties", true);
-        addClipperRow(R.string.settings_clipper_highlighter_title,
-                R.string.settings_clipper_highlighter_summary, "highlighter", true);
-        addClipperRow(R.string.settings_clipper_reader_title,
-                R.string.settings_clipper_reader_summary, "reader", true);
-        addClipperRow(R.string.settings_clipper_interpreter_title,
-                R.string.settings_clipper_interpreter_summary, "interpreter", false);
+        TextView clipperIntro = Ui.text(getContext(),
+                getContext().getString(R.string.settings_clipper_intro), 13,
+                R.color.clipper_text_muted);
+        clipperIntro.setLineSpacing(0, 1.12f);
+        clipperIntro.setPadding(dp(20), 0, dp(20), dp(8));
+        content.addView(clipperIntro);
+        content.addView(row(
+                getContext().getString(R.string.settings_clipper_title),
+                getContext().getString(R.string.settings_clipper_summary),
+                view -> listener.onOpenClipperSettings(null)
+        ));
+        content.addView(Ui.divider(getContext(), 20));
+        content.addView(switchRow(
+                getContext().getString(R.string.settings_file_title),
+                settingsFileLabel != null
+                        ? getContext().getString(R.string.settings_file_following, settingsFileLabel)
+                        : getContext().getString(R.string.settings_file_summary),
+                settingsFileLabel != null,
+                listener::onSettingsFileSyncChanged
+        ));
+        if (settingsFileLabel != null) {
+            content.addView(Ui.divider(getContext(), 20));
+            content.addView(row(
+                    getContext().getString(R.string.settings_file_change_title),
+                    getContext().getString(R.string.settings_file_change_summary),
+                    view -> listener.onChangeSettingsFile()
+            ));
+        }
 
-        // How the app behaves.
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_opening_section)));
         content.addView(switchRow(
@@ -166,25 +184,8 @@ final class SettingsPanel extends LinearLayout {
                 getContext().getString(R.string.settings_vault_summary), 13,
                 R.color.clipper_text_muted);
         vaultHelp.setLineSpacing(0, 1.12f);
-        vaultHelp.setPadding(dp(20), dp(6), dp(20), dp(12));
+        vaultHelp.setPadding(dp(20), dp(6), dp(20), 0);
         content.addView(vaultHelp);
-        content.addView(Ui.divider(getContext(), 20));
-        content.addView(switchRow(
-                getContext().getString(R.string.settings_file_title),
-                settingsFileLabel != null
-                        ? getContext().getString(R.string.settings_file_following, settingsFileLabel)
-                        : getContext().getString(R.string.settings_file_summary),
-                settingsFileLabel != null,
-                listener::onSettingsFileSyncChanged
-        ));
-        if (settingsFileLabel != null) {
-            content.addView(Ui.divider(getContext(), 20));
-            content.addView(row(
-                    getContext().getString(R.string.settings_file_change_title),
-                    getContext().getString(R.string.settings_file_change_summary),
-                    view -> listener.onChangeSettingsFile()
-            ));
-        }
 
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_about_section)));
@@ -193,17 +194,6 @@ final class SettingsPanel extends LinearLayout {
                 getContext().getString(R.string.about_version, versionName),
                 view -> showAbout()
         ));
-    }
-
-    private void addClipperRow(int title, int summary, String section, boolean divider) {
-        content.addView(row(
-                getContext().getString(title),
-                getContext().getString(summary),
-                view -> listener.onOpenClipperSettings(section)
-        ));
-        if (divider) {
-            content.addView(Ui.divider(getContext(), 20));
-        }
     }
 
     /** Updates the followed settings file; null means sync is off. */
