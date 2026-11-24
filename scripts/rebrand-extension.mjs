@@ -37,7 +37,7 @@ manifest.homepage_url = "https://github.com/obsidianmd/obsidian-clipper";
 manifest.browser_specific_settings.gecko.id =
   "md-clip@huju.dev";
 // The app's page tools talk to the background script over a native port.
-manifest.permissions = [...new Set([...(manifest.permissions ?? []), "nativeMessaging"])];
+manifest.permissions = [...new Set([...(manifest.permissions ?? []), "nativeMessaging", "geckoViewAddons"])];
 delete manifest.icons;
 if (manifest.action) {
   delete manifest.action.default_icon;
