@@ -1133,6 +1133,10 @@ public final class MainActivity extends ComponentActivity implements
 
         popupHeader = Ui.header(this, R.string.popup_back_to_clipper, view -> closeAuxiliaryPopup());
         popupHeader.view.setVisibility(View.GONE);
+        // The label reads "Back to …", so the whole bar goes back, not just the arrow.
+        popupHeader.view.setBackgroundResource(R.drawable.bg_row);
+        popupHeader.view.setOnClickListener(view -> closeAuxiliaryPopup());
+        popupHeader.title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         panel.addView(popupHeader.view, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
