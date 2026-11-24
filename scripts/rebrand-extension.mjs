@@ -139,6 +139,10 @@ fs.writeFileSync(
       // desktop #more-dropdown { bottom: 100% } wins and puts it above the
       // screen. Anchor it to the bottom.
       ".is-mobile #more-dropdown { bottom: 0 !important; margin-bottom: 0 !important; }" +
+      // Phones round buttons to 2rem, but #more-btn's desktop corners win:
+      // round its outer end like the rest of the Add to Obsidian pill.
+      ".is-mobile .action-buttons #more-btn { border-start-end-radius: 2rem !important;" +
+      " border-end-end-radius: 2rem !important; }" +
       "</style>\n</head>",
   ),
 );
