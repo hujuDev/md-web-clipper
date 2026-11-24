@@ -141,4 +141,5 @@
     <string name="settings_file_applied">Clipper settings updated from %1$s</string>
     <string name="settings_file_invalid">%1$s isn’t a Web Clipper settings export</string>
     <string name="settings_file_unreadable">Can’t read %1$s. Pick it again in Settings.</string>
+    <string name="tool_appearance">Reading view appearance</string>
 </resources>

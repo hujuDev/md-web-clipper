@@ -73,6 +73,19 @@ const readerPatches = [
     "\t\ttriggerGroup.appendChild(highlighterBtn);\n",
     "",
   ],
+  // The clip view's Add to Obsidian ▾ menu has the same save options.
+  [
+    "\t\ttriggerGroup.appendChild(clipButton);\n",
+    "",
+  ],
+  // The appearance panel (Aa) opens from the app's page tool row, which
+  // clicks this hidden button (see extension/android-bridge.ts).
+  [
+    "\t\ttriggerGroup.appendChild(trigger);\n",
+    "\t\ttrigger.id = 'webclipper-reader-appearance';\n" +
+      "\t\ttrigger.style.display = 'none';\n" +
+      "\t\ttriggerGroup.appendChild(trigger);\n",
+  ],
 ];
 
 const fs = require("fs");
