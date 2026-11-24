@@ -106,6 +106,9 @@ final class SettingsPanel extends LinearLayout {
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_clipper_section)));
         content.addView(createClipperCard());
+        View appNote = infoCard(R.string.settings_app_intro);
+        ((LayoutParams) appNote.getLayoutParams()).topMargin = dp(12);
+        content.addView(appNote);
 
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_sync_section)));
@@ -190,26 +193,8 @@ final class SettingsPanel extends LinearLayout {
 
     /** An info card explaining the clipper, holding the button to its settings. */
     private View createClipperCard() {
-        LinearLayout card = new LinearLayout(getContext());
-        card.setOrientation(VERTICAL);
-        card.setBackgroundResource(R.drawable.bg_info_card);
-        card.setClipToOutline(true);
-
-        LinearLayout info = new LinearLayout(getContext());
-        info.setPadding(dp(16), dp(14), dp(20), dp(4));
-        android.widget.ImageView icon = new android.widget.ImageView(getContext());
-        icon.setImageResource(R.drawable.ic_info);
-        icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LayoutParams iconParams = new LayoutParams(dp(20), dp(20));
-        iconParams.topMargin = dp(1);
-        iconParams.setMarginEnd(dp(12));
-        info.addView(icon, iconParams);
-        TextView text = Ui.text(getContext(),
-                getContext().getString(R.string.settings_clipper_intro), 13,
-                R.color.clipper_text_muted);
-        text.setLineSpacing(0, 1.12f);
-        info.addView(text, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        card.addView(info);
+        LinearLayout card = infoCard(R.string.settings_clipper_intro);
+        card.getChildAt(0).setPadding(dp(16), dp(14), dp(20), dp(4));
 
         // A real button, so it's clearly the way in.
         Button open = Ui.textButton(getContext(), R.string.settings_clipper_open);
@@ -236,6 +221,31 @@ final class SettingsPanel extends LinearLayout {
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
         openParams.setMargins(dp(14), dp(6), dp(14), dp(14));
         card.addView(open, openParams);
+
+        return card;
+    }
+
+    /** A rounded card with an info icon and a short explanation. */
+    private LinearLayout infoCard(int textResource) {
+        LinearLayout card = new LinearLayout(getContext());
+        card.setOrientation(VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_info_card);
+        card.setClipToOutline(true);
+
+        LinearLayout info = new LinearLayout(getContext());
+        info.setPadding(dp(16), dp(14), dp(20), dp(14));
+        android.widget.ImageView icon = new android.widget.ImageView(getContext());
+        icon.setImageResource(R.drawable.ic_info);
+        icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LayoutParams iconParams = new LayoutParams(dp(20), dp(20));
+        iconParams.topMargin = dp(1);
+        iconParams.setMarginEnd(dp(12));
+        info.addView(icon, iconParams);
+        TextView text = Ui.text(getContext(), getContext().getString(textResource), 13,
+                R.color.clipper_text_muted);
+        text.setLineSpacing(0, 1.12f);
+        info.addView(text, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        card.addView(info);
 
         LayoutParams cardParams = new LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
