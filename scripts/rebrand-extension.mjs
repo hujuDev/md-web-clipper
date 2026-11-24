@@ -143,6 +143,12 @@ fs.writeFileSync(
       // round its outer end like the rest of the Add to Obsidian pill.
       ".is-mobile .action-buttons #more-btn { border-start-end-radius: 2rem !important;" +
       " border-end-end-radius: 2rem !important; }" +
+      // Its wrapper paints a grey square-cornered backing behind that end.
+      ".is-mobile .action-buttons .menu-btn { background-color: transparent !important;" +
+      " border-radius: 0 2rem 2rem 0 !important; }" +
+      // The popup focuses Add to Obsidian on open, which draws a focus ring
+      // around the pill on a touch screen. Keep the ring for keyboards only.
+      ".is-mobile .action-buttons button:focus:not(:focus-visible) { box-shadow: none !important; }" +
       "</style>\n</head>",
   ),
 );
