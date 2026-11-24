@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Press feedback for a row inside an info card (bg_info_card). -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/clipper_border">
+    <item android:id="@android:id/mask">
+        <color android:color="#FFFFFFFF" />
+    </item>
+</ripple>

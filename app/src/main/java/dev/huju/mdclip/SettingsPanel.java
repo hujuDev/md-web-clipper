@@ -105,18 +105,10 @@ final class SettingsPanel extends LinearLayout {
         // of this page is about the app.
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_clipper_section)));
-        TextView clipperIntro = Ui.text(getContext(),
-                getContext().getString(R.string.settings_clipper_intro), 13,
-                R.color.clipper_text_muted);
-        clipperIntro.setLineSpacing(0, 1.12f);
-        clipperIntro.setPadding(dp(20), 0, dp(20), dp(8));
-        content.addView(clipperIntro);
-        content.addView(row(
-                getContext().getString(R.string.settings_clipper_title),
-                getContext().getString(R.string.settings_clipper_summary),
-                view -> listener.onOpenClipperSettings(null)
-        ));
-        content.addView(Ui.divider(getContext(), 20));
+        content.addView(createClipperCard());
+
+        content.addView(Ui.sectionLabel(getContext(),
+                getContext().getString(R.string.settings_sync_section)));
         content.addView(switchRow(
                 getContext().getString(R.string.settings_file_title),
                 settingsFileLabel != null
@@ -194,6 +186,46 @@ final class SettingsPanel extends LinearLayout {
                 getContext().getString(R.string.about_version, versionName),
                 view -> showAbout()
         ));
+    }
+
+    /** An info card explaining the clipper, holding the button to its settings. */
+    private View createClipperCard() {
+        LinearLayout card = new LinearLayout(getContext());
+        card.setOrientation(VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_info_card);
+        card.setClipToOutline(true);
+
+        LinearLayout info = new LinearLayout(getContext());
+        info.setPadding(dp(16), dp(14), dp(20), dp(6));
+        android.widget.ImageView icon = new android.widget.ImageView(getContext());
+        icon.setImageResource(R.drawable.ic_info);
+        icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LayoutParams iconParams = new LayoutParams(dp(20), dp(20));
+        iconParams.topMargin = dp(1);
+        iconParams.setMarginEnd(dp(12));
+        info.addView(icon, iconParams);
+        TextView text = Ui.text(getContext(),
+                getContext().getString(R.string.settings_clipper_intro), 13,
+                R.color.clipper_text_muted);
+        text.setLineSpacing(0, 1.12f);
+        info.addView(text, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        card.addView(info);
+
+        View button = row(
+                getContext().getString(R.string.settings_clipper_title),
+                getContext().getString(R.string.settings_clipper_summary),
+                view -> listener.onOpenClipperSettings(null)
+        );
+        button.setBackgroundResource(R.drawable.bg_card_row);
+        button.setPadding(dp(48), button.getPaddingTop(), button.getPaddingRight(),
+                button.getPaddingBottom());
+        card.addView(button);
+
+        LayoutParams cardParams = new LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardParams.setMargins(dp(16), dp(4), dp(16), 0);
+        card.setLayoutParams(cardParams);
+        return card;
     }
 
     /** Updates the followed settings file; null means sync is off. */
