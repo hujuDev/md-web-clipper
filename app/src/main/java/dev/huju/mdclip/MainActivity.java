@@ -104,7 +104,6 @@ public final class MainActivity extends ComponentActivity implements
     /** Row above the bottom bar on web pages: Reader, Highlight and Clip/Page. */
     private LinearLayout pageToolsRow;
     private Button readerChip;
-    private Button appearanceChip;
     private Button highlightChip;
     /** Native port to the clipper's background script (extension/android-bridge.ts). */
     private WebExtension.Port clipperPort;
@@ -611,17 +610,6 @@ public final class MainActivity extends ComponentActivity implements
         readerChip.setOnClickListener(view -> sendPageTool("toggleReader"));
         pageToolsRow.addView(readerChip, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
-        // Aa: the reading view's appearance panel; shown only while it's on.
-        appearanceChip = toolChip(R.drawable.ic_text_size, R.string.tool_appearance);
-        appearanceChip.setText(null);
-        appearanceChip.setPadding(dp(10), 0, dp(10), 0);
-        appearanceChip.setCompoundDrawablePadding(0);
-        appearanceChip.setVisibility(View.GONE);
-        appearanceChip.setOnClickListener(view -> sendPageTool("readerAppearance"));
-        LinearLayout.LayoutParams appearanceParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
-        appearanceParams.setMarginStart(dp(8));
-        pageToolsRow.addView(appearanceChip, appearanceParams);
         highlightChip = toolChip(R.drawable.ic_highlight, R.string.tool_highlight);
         highlightChip.setOnClickListener(view -> sendPageTool("toggleHighlighter"));
         LinearLayout.LayoutParams highlightParams = new LinearLayout.LayoutParams(
@@ -819,9 +807,6 @@ public final class MainActivity extends ComponentActivity implements
             pageMenuButton.setVisibility(onWebPage && !editing ? View.VISIBLE : View.GONE);
         }
         boolean toolsReady = clipperPort != null && pageSession != null && pageSession.isOpen();
-        styleToolChip(appearanceChip, false, toolsReady,
-                R.string.tool_appearance, R.string.tool_appearance);
-        appearanceChip.setVisibility(readerActive ? View.VISIBLE : View.GONE);
         styleToolChip(readerChip, readerActive, toolsReady,
                 R.string.tool_reader_on, R.string.tool_reader_off);
         styleToolChip(highlightChip, highlighterActive, toolsReady,

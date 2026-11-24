@@ -5,7 +5,6 @@
 //   { action: "getState" | "toggleReader" | "toggleHighlighter" }
 //   { action: "setReader", enabled: boolean }
 //   { action: "getFavicon", host: string }
-//   { action: "readerAppearance" }  (opens the reading view's Aa panel)
 //   { action: "importSettings", json: string }  (an "Export all settings" file)
 //   { action: "exportSettings" }
 // Replies and pushes: { type: "state", reader: boolean, highlighter: boolean }
@@ -175,15 +174,6 @@ async function androidHandle(message: any): Promise<void> {
 				if ((await androidReaderActive(tabId)) !== !!message.enabled) {
 					await androidToggleReader(tabId);
 				}
-			} else if (message?.action === 'readerAppearance') {
-				// The reader's own Aa button is hidden (android-source-loader.cjs);
-				// click it so its appearance panel opens.
-				await browser.scripting.executeScript({
-					target: { tabId },
-					func: () => {
-						(document.getElementById('webclipper-reader-appearance') as HTMLElement | null)?.click();
-					},
-				});
 			} else if (message?.action === 'toggleHighlighter') {
 				await ensureContentScriptLoadedInBackground(tabId);
 				await toggleHighlighterMode(tabId);
