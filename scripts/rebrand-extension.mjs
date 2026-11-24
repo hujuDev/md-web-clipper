@@ -133,8 +133,7 @@ fs.writeFileSync(
 // The settings page offers things that do nothing on Android or that the app
 // handles itself: keyboard shortcuts, popup vs embedded (the app forces the
 // popup), the store rating and upstream version rows, a Reader button with no
-// page to read, and Export/Import all settings (the app's Settings sync). Hide
-// them, and leave a pointer where Export/Import was.
+// page to read, and Export/Import all settings (the app's Sync does that).
 const settingsPath = path.join(targetDir, "settings.html");
 let settingsHtml = fs.readFileSync(settingsPath, "utf8");
 for (const marker of [
@@ -151,19 +150,6 @@ for (const marker of [
     throw new Error(`settings.html no longer contains ${marker}`);
   }
 }
-const exportButton = settingsHtml.indexOf('id="export-all-settings-btn"');
-const exportItem = settingsHtml.lastIndexOf('<div class="setting-item mod-horizontal">', exportButton);
-if (exportItem < 0) {
-  throw new Error("settings.html: Export all settings row not found");
-}
-settingsHtml =
-  settingsHtml.slice(0, exportItem) +
-  '<div class="setting-item"><div class="setting-item-info">' +
-  '<div class="setting-item-name">Settings sync</div>' +
-  '<div class="setting-item-description">To share templates and settings with the desktop ' +
-  "extension, turn on Sync clipper settings in the app's Settings (the gear in the bottom bar), under This app. It keeps them in a file in your vault.</div>" +
-  "</div></div>" +
-  settingsHtml.slice(exportItem);
 settingsHtml = settingsHtml.replace(
   "</head>",
   "<style>" +
