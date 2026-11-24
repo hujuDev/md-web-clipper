@@ -31,8 +31,10 @@ final class SettingsPanel extends LinearLayout {
 
         void onOpenInReaderChanged(boolean enabled);
 
-        /** On: let the user pick a file. Off: stop following it. */
+        /** On: let the user create or pick a file. Off: stop following it. */
         void onSettingsFileSyncChanged(boolean enabled);
+
+        void onChangeSettingsFile();
     }
 
     private final Listener listener;
@@ -124,15 +126,6 @@ final class SettingsPanel extends LinearLayout {
                     listener.onOpenInReaderChanged(enabled);
                 }
         ));
-        content.addView(Ui.divider(getContext(), 20));
-        content.addView(switchRow(
-                getContext().getString(R.string.settings_file_title),
-                settingsFileLabel != null
-                        ? getContext().getString(R.string.settings_file_following, settingsFileLabel)
-                        : getContext().getString(R.string.settings_file_summary),
-                settingsFileLabel != null,
-                listener::onSettingsFileSyncChanged
-        ));
 
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_appearance)));
@@ -164,6 +157,25 @@ final class SettingsPanel extends LinearLayout {
         vaultHelp.setLineSpacing(0, 1.12f);
         vaultHelp.setPadding(dp(20), dp(6), dp(20), 0);
         content.addView(vaultHelp);
+
+        content.addView(Ui.sectionLabel(getContext(),
+                getContext().getString(R.string.settings_sync_section)));
+        content.addView(switchRow(
+                getContext().getString(R.string.settings_file_title),
+                settingsFileLabel != null
+                        ? getContext().getString(R.string.settings_file_following, settingsFileLabel)
+                        : getContext().getString(R.string.settings_file_summary),
+                settingsFileLabel != null,
+                listener::onSettingsFileSyncChanged
+        ));
+        if (settingsFileLabel != null) {
+            content.addView(Ui.divider(getContext(), 20));
+            content.addView(row(
+                    getContext().getString(R.string.settings_file_change_title),
+                    getContext().getString(R.string.settings_file_change_summary),
+                    view -> listener.onChangeSettingsFile()
+            ));
+        }
 
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_about_section)));

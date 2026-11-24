@@ -111,10 +111,27 @@ public final class MainActivity extends ComponentActivity implements
     private static final String NATIVE_APP = "webclipper";
     private FaviconStore favicons;
     private SettingsFileSync settingsFileSync;
+    /** The followed file while a new one is being written; released once that worked. */
+    private String settingsFileBeingReplaced;
     private final ActivityResultLauncher<String[]> settingsFilePicker =
             registerForActivityResult(
-                    new ActivityResultContracts.OpenDocument(),
+                    new ActivityResultContracts.OpenDocument() {
+                        @Override
+                        public Intent createIntent(android.content.Context context, String[] input) {
+                            return startInVault(super.createIntent(context, input));
+                        }
+                    },
                     this::onSettingsFilePicked
+            );
+    private final ActivityResultLauncher<String> settingsFileCreator =
+            registerForActivityResult(
+                    new ActivityResultContracts.CreateDocument("application/json") {
+                        @Override
+                        public Intent createIntent(android.content.Context context, String input) {
+                            return startInVault(super.createIntent(context, input));
+                        }
+                    },
+                    this::onSettingsFileCreatedByPicker
             );
     private ImageButton historyButton;
     private ImageButton pageMenuButton;
@@ -223,6 +240,7 @@ public final class MainActivity extends ComponentActivity implements
         notePresence = new NotePresenceTracker(this, historyRepository);
         favicons = new FaviconStore(this);
         settingsFileSync = new SettingsFileSync(this, this::sendSettingsToClipper,
+                this::requestSettingsExport,
                 new SettingsFileSync.Listener() {
                     @Override
                     public void onSettingsApplied(String fileName) {
@@ -237,6 +255,33 @@ public final class MainActivity extends ComponentActivity implements
 
                     @Override
                     public void onSettingsSyncProblem(String message) {
+                        Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
+                    }
+
+                    @Override
+                    public void onSettingsFileCreated(Uri uri, String fileName) {
+                        if (settingsFileBeingReplaced != null
+                                && !settingsFileBeingReplaced.equals(uri.toString())) {
+                            releaseUri(settingsFileBeingReplaced);
+                        }
+                        settingsFileBeingReplaced = null;
+                        settingsPanel.setSettingsFileLabel(fileName);
+                        Toast.makeText(MainActivity.this,
+                                getString(R.string.settings_file_created, fileName),
+                                Toast.LENGTH_SHORT).show();
+                    }
+
+                    @Override
+                    public void onSettingsFileCreateFailed(Uri uri, String message) {
+                        settingsFileBeingReplaced = null;
+                        // Drop the empty file the picker made and the access to it.
+                        try {
+                            DocumentsContract.deleteDocument(getContentResolver(), uri);
+                        } catch (Exception ignored) {
+                            // Left behind; harmless.
+                        }
+                        releaseUri(uri.toString());
+                        restoreSettingsFileLabel();
                         Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
                     }
                 });
@@ -493,10 +538,15 @@ public final class MainActivity extends ComponentActivity implements
                     @Override
                     public void onSettingsFileSyncChanged(boolean enabled) {
                         if (enabled) {
-                            settingsFilePicker.launch(new String[] {"*/*"});
+                            chooseSettingsFile();
                         } else {
                             stopSettingsFileSync();
                         }
+                    }
+
+                    @Override
+                    public void onChangeSettingsFile() {
+                        chooseSettingsFile();
                     }
                 }
         );
@@ -911,6 +961,11 @@ public final class MainActivity extends ComponentActivity implements
                 return;
             }
             org.json.JSONObject state = (org.json.JSONObject) message;
+            if ("settingsExport".equals(state.optString("type"))) {
+                String json = state.isNull("json") ? null : state.optString("json", null);
+                runOnUiThread(() -> settingsFileSync.onExport(json));
+                return;
+            }
             if ("settingsImported".equals(state.optString("type"))) {
                 boolean ok = state.optBoolean("ok");
                 String error = state.optString("error", null);
@@ -2448,11 +2503,79 @@ public final class MainActivity extends ComponentActivity implements
         }
     }
 
+    private boolean requestSettingsExport() {
+        if (clipperPort == null) {
+            return false;
+        }
+        postToClipper("exportSettings", null);
+        return true;
+    }
+
+    /** Create a new settings file or use an existing export. */
+    private void chooseSettingsFile() {
+        boolean[] chosen = {false};
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.settings_file_dialog_title)
+                .setItems(new CharSequence[] {
+                        getString(R.string.settings_file_create),
+                        getString(R.string.settings_file_pick)
+                }, (dialog, which) -> {
+                    chosen[0] = true;
+                    if (which == 0) {
+                        settingsFileCreator.launch(getString(R.string.settings_file_default_name));
+                    } else {
+                        settingsFilePicker.launch(new String[] {"*/*"});
+                    }
+                })
+                .setOnDismissListener(dialog -> {
+                    if (!chosen[0]) {
+                        restoreSettingsFileLabel();
+                    }
+                })
+                .show();
+    }
+
+    /** Shows the followed file again, e.g. to turn the switch back after a cancel. */
+    private void restoreSettingsFileLabel() {
+        String uri = AppSettings.settingsFileUri(this);
+        settingsPanel.setSettingsFileLabel(uri != null ? settingsFileSync.displayName(uri) : null);
+    }
+
+    /** Opens the system file pickers in the vault folder, when one is granted. */
+    private Intent startInVault(Intent intent) {
+        String tree = AppSettings.vaultFolderUri(this);
+        if (tree != null) {
+            try {
+                Uri treeUri = Uri.parse(tree);
+                intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+                        DocumentsContract.buildDocumentUriUsingTree(
+                                treeUri, DocumentsContract.getTreeDocumentId(treeUri)));
+            } catch (RuntimeException ignored) {
+                // Fall back to the picker's own default location.
+            }
+        }
+        return intent;
+    }
+
+    private void onSettingsFileCreatedByPicker(Uri uri) {
+        if (uri == null) {
+            restoreSettingsFileLabel();
+            return;
+        }
+        try {
+            getContentResolver().takePersistableUriPermission(uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (SecurityException error) {
+            Log.w(TAG, "Could not keep access to the new settings file", error);
+        }
+        settingsFileBeingReplaced = AppSettings.settingsFileUri(this);
+        settingsFileSync.createFile(uri);
+    }
+
     private void onSettingsFilePicked(Uri uri) {
         if (uri == null) {
             // Cancelled: the switch goes back to how it was.
-            settingsPanel.setSettingsFileLabel(
-                    settingsFileSync.displayName(AppSettings.settingsFileUri(this)));
+            restoreSettingsFileLabel();
             return;
         }
         try {
@@ -2477,14 +2600,24 @@ public final class MainActivity extends ComponentActivity implements
 
     private void releaseSettingsFile() {
         String previous = AppSettings.settingsFileUri(this);
-        if (previous == null) {
-            return;
+        if (previous != null) {
+            releaseUri(previous);
         }
-        try {
-            getContentResolver().releasePersistableUriPermission(
-                    Uri.parse(previous), Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (SecurityException ignored) {
-            // Already gone.
+    }
+
+    /** Gives up kept access to a file, whatever access was kept. */
+    private void releaseUri(String uri) {
+        for (android.content.UriPermission permission
+                : getContentResolver().getPersistedUriPermissions()) {
+            if (permission.getUri().toString().equals(uri)) {
+                int flags = (permission.isReadPermission() ? Intent.FLAG_GRANT_READ_URI_PERMISSION : 0)
+                        | (permission.isWritePermission() ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0);
+                try {
+                    getContentResolver().releasePersistableUriPermission(permission.getUri(), flags);
+                } catch (SecurityException ignored) {
+                    // Already gone.
+                }
+            }
         }
     }
 

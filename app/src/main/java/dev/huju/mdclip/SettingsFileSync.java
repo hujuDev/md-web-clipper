@@ -11,11 +11,13 @@ import android.util.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -31,6 +33,12 @@ final class SettingsFileSync {
 
         /** Reading or applying failed; {@code message} is user-facing. */
         void onSettingsSyncProblem(String message);
+
+        /** A new file was written with the current settings and is now followed. */
+        void onSettingsFileCreated(Uri uri, String fileName);
+
+        /** Writing a new file failed; the caller cleans up the empty file. */
+        void onSettingsFileCreateFailed(Uri uri, String message);
     }
 
     private static final String TAG = "MarkdownClipper";
@@ -38,6 +46,9 @@ final class SettingsFileSync {
 
     private final Context context;
     private final Predicate<String> sendToClipper;
+    private final BooleanSupplier requestExport;
+    /** A just-created file waiting for the clipper's export. */
+    private Uri pendingCreate;
     private final Listener listener;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainThread = new Handler(Looper.getMainLooper());
@@ -53,9 +64,15 @@ final class SettingsFileSync {
      * @param sendToClipper sends the file's JSON to the clipper; false when the
      *                      clipper isn't connected yet (the check is retried later)
      */
-    SettingsFileSync(Context context, Predicate<String> sendToClipper, Listener listener) {
+    SettingsFileSync(
+            Context context,
+            Predicate<String> sendToClipper,
+            BooleanSupplier requestExport,
+            Listener listener
+    ) {
         this.context = context.getApplicationContext();
         this.sendToClipper = sendToClipper;
+        this.requestExport = requestExport;
         this.listener = listener;
     }
 
@@ -126,6 +143,67 @@ final class SettingsFileSync {
     /** The clipper disconnected; an unconfirmed send is retried on the next check. */
     void onClipperDisconnected() {
         pendingHash = null;
+        if (pendingCreate != null) {
+            Uri uri = pendingCreate;
+            pendingCreate = null;
+            listener.onSettingsFileCreateFailed(uri,
+                    context.getString(R.string.settings_file_clipper_not_ready));
+        }
+    }
+
+    /**
+     * Fills a new, empty file (from the system's "save as" picker) with the
+     * clipper's current settings; then it becomes the followed file.
+     */
+    void createFile(Uri uri) {
+        pendingCreate = uri;
+        if (!requestExport.getAsBoolean()) {
+            pendingCreate = null;
+            listener.onSettingsFileCreateFailed(uri,
+                    context.getString(R.string.settings_file_clipper_not_ready));
+        }
+    }
+
+    /** The clipper's export for {@link #createFile}. Main thread. */
+    void onExport(String json) {
+        Uri uri = pendingCreate;
+        pendingCreate = null;
+        if (uri == null) {
+            return;
+        }
+        if (json == null) {
+            listener.onSettingsFileCreateFailed(uri,
+                    context.getString(R.string.settings_file_create_failed));
+            return;
+        }
+        executor.execute(() -> {
+            boolean written;
+            try (OutputStream out = context.getContentResolver().openOutputStream(uri, "wt")) {
+                if (out == null) {
+                    throw new IOException("No stream");
+                }
+                out.write(json.getBytes(StandardCharsets.UTF_8));
+                written = true;
+            } catch (IOException | RuntimeException error) {
+                Log.w(TAG, "Could not write the settings file", error);
+                written = false;
+            }
+            boolean ok = written;
+            mainThread.post(() -> {
+                if (!ok) {
+                    listener.onSettingsFileCreateFailed(uri,
+                            context.getString(R.string.settings_file_create_failed));
+                    return;
+                }
+                // It already matches the clipper, so the next check is a no-op.
+                pendingHash = null;
+                failedHash = null;
+                reportedUnreadable = false;
+                AppSettings.setSettingsFileUri(context, uri.toString());
+                AppSettings.setSettingsFileHash(context, sha256(json));
+                listener.onSettingsFileCreated(uri, displayName(uri.toString()));
+            });
+        });
     }
 
     /** Forget the applied version, e.g. after a new file was picked. */

@@ -6,10 +6,12 @@
 //   { action: "setReader", enabled: boolean }
 //   { action: "getFavicon", host: string }
 //   { action: "importSettings", json: string }  (an "Export all settings" file)
+//   { action: "exportSettings" }
 // Replies and pushes: { type: "state", reader: boolean, highlighter: boolean }
 //   and { type: "favicon", host: string, iconUrl: string | null }
 //   and { type: "settingsImported", ok: boolean, error?: string }
-import { compressToUTF16 } from 'lz-string';
+//   and { type: "settingsExport", json: string | null }
+import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
 let androidPort: any = null;
 let androidRetryDelay = 500;
 
@@ -113,7 +115,35 @@ async function androidImportSettings(json: string): Promise<void> {
 	await browser.storage.sync.set(settings);
 }
 
+// Same content as the settings page's "Export all settings".
+async function androidExportSettings(): Promise<string> {
+	const data: any = await browser.storage.sync.get(null);
+	for (const id of data.template_list || []) {
+		const key = `template_${id}`;
+		if (Array.isArray(data[key])) {
+			try {
+				data[key] = JSON.parse(decompressFromUTF16(data[key].join('')));
+			} catch (error) {
+				console.error(`Android bridge: could not unpack template ${id}`, error);
+			}
+		}
+	}
+	return JSON.stringify(data, null, 2);
+}
+
 async function androidHandle(message: any): Promise<void> {
+	if (message?.action === 'exportSettings') {
+		let json: string | null = null;
+		try {
+			json = await androidExportSettings();
+		} catch (error) {
+			console.error('Android bridge: settings export failed', error);
+		}
+		try {
+			androidPort?.postMessage({ type: 'settingsExport', json });
+		} catch {}
+		return;
+	}
 	if (message?.action === 'importSettings') {
 		let reply: any;
 		try {
