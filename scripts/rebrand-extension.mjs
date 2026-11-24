@@ -117,6 +117,7 @@ console.log(`Replaced ${replacedLogos} Obsidian logos with the paper clip`);
 
 // The app's page tool row under the clipper has Reader and Highlight, so hide
 // the clipper header's copies. The template picker, variables and settings stay.
+// Also undo two phone-specific styles (see the comment in the style below).
 const popupPath = path.join(targetDir, "popup.html");
 const popupHtml = fs.readFileSync(popupPath, "utf8");
 if (!popupHtml.includes('id="highlighter-mode"') || !popupHtml.includes('id="reader-mode"') || !popupHtml.includes("</head>")) {
@@ -126,7 +127,15 @@ fs.writeFileSync(
   popupPath,
   popupHtml.replace(
     "</head>",
-    "<style>#highlighter-mode, #reader-mode { display: none !important; }</style>\n</head>",
+    "<style>" +
+      "#highlighter-mode, #reader-mode { display: none !important; }" +
+      // Firefox for Android gets a 20px base font and loses the ▾ menu next
+      // to Add to Obsidian (Copy to clipboard, Save file) in favour of a
+      // share button. Use the desktop-like size and bring the menu back.
+      "html.is-firefox-mobile { font-size: 16px !important; }" +
+      ".is-mobile .action-buttons #more-btn { display: flex !important; }" +
+      ".is-mobile .action-buttons .share-btn { display: none !important; }" +
+      "</style>\n</head>",
   ),
 );
 
