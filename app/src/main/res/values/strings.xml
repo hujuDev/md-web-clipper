@@ -80,7 +80,7 @@
     <string name="settings_appearance">Appearance</string>
     <string name="settings_vault_section">Obsidian vault</string>
     <string name="settings_vault_title">Vault folder</string>
-    <string name="settings_vault_summary">Optional. Pick your vault folder, or the folder that holds your vaults. The app then checks that clips arrive, warns when the clipper’s vault name doesn’t match, and shows notes you later delete or rename. It only reads file names.</string>
+    <string name="settings_vault_summary">Optional. Pick your vault folder, or the folder that holds your vaults. The app then checks that clips arrive, warns when the clipper’s vault name doesn’t match, and shows notes you later delete or rename. It only reads file names. Sync opens its file picker here too.</string>
     <string name="settings_vault_none">Not set</string>
     <string name="settings_vault_choose">Choose folder</string>
     <string name="settings_vault_clear">Remove folder access</string>

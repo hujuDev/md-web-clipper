@@ -110,6 +110,37 @@ final class SettingsPanel extends LinearLayout {
         content.addView(groupHeader(R.drawable.ic_phone,
                 R.string.settings_group_app, R.string.settings_group_app_summary, true));
         content.addView(Ui.sectionLabel(getContext(),
+                getContext().getString(R.string.settings_appearance)));
+        content.addView(createThemeSwitch());
+
+        content.addView(Ui.sectionLabel(getContext(),
+                getContext().getString(R.string.settings_vault_section)));
+        content.addView(row(
+                getContext().getString(R.string.settings_vault_title),
+                vaultFolderLabel != null
+                        ? vaultFolderLabel
+                        : getContext().getString(R.string.settings_vault_none),
+                view -> listener.onChooseVaultFolder()
+        ));
+        if (vaultFolderLabel != null) {
+            content.addView(Ui.divider(getContext(), 20));
+            Button clear = Ui.textButton(getContext(), R.string.settings_vault_clear);
+            clear.setTextColor(getContext().getColor(R.color.clipper_error));
+            clear.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            clear.setPadding(dp(20), 0, dp(20), 0);
+            clear.setBackgroundResource(R.drawable.bg_row);
+            clear.setOnClickListener(view -> listener.onClearVaultFolder());
+            content.addView(clear, new LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
+        }
+        TextView vaultHelp = Ui.text(getContext(),
+                getContext().getString(R.string.settings_vault_summary), 13,
+                R.color.clipper_text_muted);
+        vaultHelp.setLineSpacing(0, 1.12f);
+        vaultHelp.setPadding(dp(20), dp(6), dp(20), 0);
+        content.addView(vaultHelp);
+
+        content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_sync_section)));
         content.addView(switchRow(
                 getContext().getString(R.string.settings_file_title),
@@ -149,37 +180,6 @@ final class SettingsPanel extends LinearLayout {
                     listener.onOpenInReaderChanged(enabled);
                 }
         ));
-
-        content.addView(Ui.sectionLabel(getContext(),
-                getContext().getString(R.string.settings_appearance)));
-        content.addView(createThemeSwitch());
-
-        content.addView(Ui.sectionLabel(getContext(),
-                getContext().getString(R.string.settings_vault_section)));
-        content.addView(row(
-                getContext().getString(R.string.settings_vault_title),
-                vaultFolderLabel != null
-                        ? vaultFolderLabel
-                        : getContext().getString(R.string.settings_vault_none),
-                view -> listener.onChooseVaultFolder()
-        ));
-        if (vaultFolderLabel != null) {
-            content.addView(Ui.divider(getContext(), 20));
-            Button clear = Ui.textButton(getContext(), R.string.settings_vault_clear);
-            clear.setTextColor(getContext().getColor(R.color.clipper_error));
-            clear.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-            clear.setPadding(dp(20), 0, dp(20), 0);
-            clear.setBackgroundResource(R.drawable.bg_row);
-            clear.setOnClickListener(view -> listener.onClearVaultFolder());
-            content.addView(clear, new LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
-        }
-        TextView vaultHelp = Ui.text(getContext(),
-                getContext().getString(R.string.settings_vault_summary), 13,
-                R.color.clipper_text_muted);
-        vaultHelp.setLineSpacing(0, 1.12f);
-        vaultHelp.setPadding(dp(20), dp(6), dp(20), 0);
-        content.addView(vaultHelp);
 
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_about_section)));
