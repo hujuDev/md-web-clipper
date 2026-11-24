@@ -5,7 +5,7 @@
     <string name="share_target_label">Clip with Web Clipper</string>
     <string name="action_back">Back</string>
     <string name="popup_back_to_clipper">Back to clipper</string>
-    <string name="popup_back_to_settings">Back to settings</string>
+    <string name="popup_back_to_settings">Back to app settings</string>
     <string name="action_paste">Paste link</string>
     <string name="paste_no_link">The clipboard has no web link</string>
     <string name="address_invalid">Enter a web address like example.com</string>
@@ -13,7 +13,7 @@
     <string name="action_clip">Clip</string>
     <string name="action_page">Page</string>
     <string name="action_history">History</string>
-    <string name="action_settings">Settings</string>
+    <string name="action_settings">App settings</string>
     <string name="action_show_clip">Show clip</string>
     <string name="action_show_website">Show website</string>
     <string name="action_delete">Delete entry</string>
@@ -76,7 +76,7 @@
     <string name="history_delete_title">Delete this history entry?</string>
     <string name="history_delete_message">This removes only this entry from the app. It does not delete the web page or any Obsidian note.</string>
     <string name="history_delete_confirm">Delete entry</string>
-    <string name="settings_title">Settings</string>
+    <string name="settings_title">App settings</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_vault_section">Obsidian vault</string>
     <string name="settings_vault_title">Vault folder</string>
@@ -139,5 +139,5 @@
     <string name="settings_file_fallback_name">the settings file</string>
     <string name="settings_file_applied">Clipper settings updated from %1$s</string>
     <string name="settings_file_invalid">%1$s isn’t a Web Clipper settings export</string>
-    <string name="settings_file_unreadable">Can’t read %1$s. Pick it again in Settings.</string>
+    <string name="settings_file_unreadable">Can’t read %1$s. Pick it again in App settings.</string>
 </resources>
