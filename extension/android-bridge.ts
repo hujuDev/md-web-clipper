@@ -213,4 +213,9 @@ browser.runtime.onMessage.addListener((request: any) => {
 	return undefined;
 });
 
+// The background is an event page: Firefox runs it only for events it has
+// listeners for, and upstream only listens for onInstalled. Listening for
+// onStartup makes it run on every app start, so the app gets its port.
+browser.runtime.onStartup.addListener(() => {});
+
 androidConnect();

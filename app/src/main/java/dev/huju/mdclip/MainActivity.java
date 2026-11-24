@@ -990,6 +990,7 @@ public final class MainActivity extends ComponentActivity implements
 
         @Override
         public void onDisconnect(WebExtension.Port port) {
+            Log.d(TAG, "Clipper port disconnected");
             runOnUiThread(() -> {
                 if (clipperPort == port) {
                     clipperPort = null;
@@ -1003,6 +1004,7 @@ public final class MainActivity extends ComponentActivity implements
     private final WebExtension.MessageDelegate clipperMessages = new WebExtension.MessageDelegate() {
         @Override
         public void onConnect(WebExtension.Port port) {
+            Log.d(TAG, "Clipper port connected");
             runOnUiThread(() -> {
                 clipperPort = port;
                 port.setDelegate(clipperPortDelegate);

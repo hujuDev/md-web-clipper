@@ -43,17 +43,8 @@ delete manifest.icons;
 if (manifest.action) {
   delete manifest.action.default_icon;
 }
-// GeckoView's ensureBuiltIn only reinstalls when the version changes, and
-// keeps the old manifest (permissions included) otherwise. A fourth version
-// part hashed from the rest of the manifest makes manifest edits reinstall.
 const upstreamVersion = manifest.version.split(".").slice(0, 3).join(".");
 manifest.version = upstreamVersion;
-const manifestStamp =
-  (parseInt(
-    createHash("sha256").update(JSON.stringify(manifest)).digest("hex").slice(0, 7),
-    16,
-  ) % 999999999) + 1;
-manifest.version = `${upstreamVersion}.${manifestStamp}`;
 fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
 const textExtensions = new Set([".css", ".html", ".js", ".json", ".txt"]);
@@ -153,5 +144,31 @@ fs.copyFileSync(
   path.join(projectDir, "upstream", "obsidian-clipper", "LICENSE"),
   path.join(targetDir, "UPSTREAM_LICENSE.txt"),
 );
+
+// GeckoView's ensureBuiltIn only reinstalls when the version changes. On the
+// same version it keeps the old manifest and the background's recorded event
+// listeners, so a code change alone may never run. A fourth version part
+// hashed from every file of the extension makes any change reinstall it.
+{
+  const hash = createHash("sha256");
+  const files = [];
+  const collect = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const filePath = path.join(dir, entry.name);
+      if (entry.isDirectory()) collect(filePath);
+      else files.push(filePath);
+    }
+  };
+  collect(targetDir);
+  for (const filePath of files.sort()) {
+    hash.update(path.relative(targetDir, filePath));
+    hash.update(fs.readFileSync(filePath));
+  }
+  const stamp = (parseInt(hash.digest("hex").slice(0, 7), 16) % 999999999) + 1;
+  const finalManifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  finalManifest.version = `${upstreamVersion}.${stamp}`;
+  fs.writeFileSync(manifestPath, `${JSON.stringify(finalManifest, null, 2)}\n`);
+  console.log(`Extension version ${finalManifest.version}`);
+}
 
 console.log(`Prepared rebranded WebExtension at ${targetDir}`);
