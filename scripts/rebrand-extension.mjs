@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -42,6 +43,17 @@ delete manifest.icons;
 if (manifest.action) {
   delete manifest.action.default_icon;
 }
+// GeckoView's ensureBuiltIn only reinstalls when the version changes, and
+// keeps the old manifest (permissions included) otherwise. A fourth version
+// part hashed from the rest of the manifest makes manifest edits reinstall.
+const upstreamVersion = manifest.version.split(".").slice(0, 3).join(".");
+manifest.version = upstreamVersion;
+const manifestStamp =
+  (parseInt(
+    createHash("sha256").update(JSON.stringify(manifest)).digest("hex").slice(0, 7),
+    16,
+  ) % 999999999) + 1;
+manifest.version = `${upstreamVersion}.${manifestStamp}`;
 fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 
 const textExtensions = new Set([".css", ".html", ".js", ".json", ".txt"]);
