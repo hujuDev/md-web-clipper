@@ -101,11 +101,14 @@ final class SettingsPanel extends LinearLayout {
         content.removeAllViews();
 
         // Two groups: the Web Clipper's own settings (shared with the browser
-        // extension), then the settings that only exist in this app.
+        // extension), then everything that only exists in this app, including
+        // syncing those clipper settings through a file.
         content.addView(groupHeader(R.drawable.ic_clip,
                 R.string.settings_group_clipper, R.string.settings_group_clipper_summary, false));
         content.addView(createClipperButton());
 
+        content.addView(groupHeader(R.drawable.ic_phone,
+                R.string.settings_group_app, R.string.settings_group_app_summary, true));
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_sync_section)));
         content.addView(switchRow(
@@ -125,8 +128,6 @@ final class SettingsPanel extends LinearLayout {
             ));
         }
 
-        content.addView(groupHeader(R.drawable.ic_phone,
-                R.string.settings_group_app, R.string.settings_group_app_summary, true));
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_opening_section)));
         content.addView(switchRow(
