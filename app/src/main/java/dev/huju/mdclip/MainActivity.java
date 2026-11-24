@@ -67,6 +67,7 @@ public final class MainActivity extends ComponentActivity implements
             "resource://android/assets/extensions/md-clip/";
     private static final String OBSIDIAN_PACKAGE = "md.obsidian";
     private static final String STATE_CURRENT_URL = "current_url";
+    private static final String STATE_SETTINGS_OPEN = "settings_open";
     private static final String STATE_CURRENT_TITLE = "current_title";
     private static final String STATE_HISTORY_ENTRY_ID = "history_entry_id";
     private static final long AUTO_CLIP_SETTLE_MILLIS = 700;
@@ -315,13 +316,21 @@ public final class MainActivity extends ComponentActivity implements
         String restoredUrl = savedInstanceState != null
                 ? savedInstanceState.getString(STATE_CURRENT_URL)
                 : null;
-        if (restoredUrl != null && !restoredUrl.isBlank()) {
+        if (restoredUrl != null && restoredUrl.startsWith("data:")) {
+            // The home page: build it again, so it has the current theme's
+            // colors (e.g. after a theme change) and the latest history.
+            showStartPage();
+        } else if (restoredUrl != null && !restoredUrl.isBlank()) {
             if (isWebUrl(restoredUrl)) {
                 setAddressText(restoredUrl);
             }
             loadPage(PageLoadRequest.preserve(restoredUrl, false));
         } else {
             handleIntent(getIntent());
+        }
+        if (savedInstanceState != null
+                && savedInstanceState.getBoolean(STATE_SETTINGS_OPEN, false)) {
+            showSettings();
         }
     }
 
@@ -337,6 +346,9 @@ public final class MainActivity extends ComponentActivity implements
         }
         if (currentPageTitle != null && !currentPageTitle.isBlank()) {
             outState.putString(STATE_CURRENT_TITLE, currentPageTitle);
+        }
+        if (settingsPanel != null && settingsPanel.getVisibility() == View.VISIBLE) {
+            outState.putBoolean(STATE_SETTINGS_OPEN, true);
         }
         super.onSaveInstanceState(outState);
     }
@@ -506,6 +518,10 @@ public final class MainActivity extends ComponentActivity implements
                     @Override
                     public void onThemeSelected(AppSettings.ThemeMode mode) {
                         AppSettings.setThemeMode(MainActivity.this, mode);
+                        runtime.getSettings().setPreferredColorScheme(
+                                ClipperApplication.geckoColorScheme(mode));
+                        // Native views take their colors when built; recreate
+                        // rebuilds them and comes back to Settings.
                         recreate();
                     }
 
@@ -885,6 +901,9 @@ public final class MainActivity extends ComponentActivity implements
         postToClipper("getState", null);
     }
 
+    /** A page whose auto reading view waits for the clipper to connect. */
+    private long pendingAutoReaderGeneration = -1;
+
     private void maybeOpenInReader(long generation) {
         if (!AppSettings.openInReader(this)
                 || autoReaderGeneration == generation
@@ -892,9 +911,16 @@ public final class MainActivity extends ComponentActivity implements
                 || !isWebUrl(navigation.currentUrl())) {
             return;
         }
+        if (clipperPort == null) {
+            // The clipper isn't connected yet (app just started): ask again
+            // once it is, if this page is still the current one.
+            pendingAutoReaderGeneration = generation;
+            return;
+        }
         // Once per load: turning the reader off reloads the page, which must
         // not switch it straight back on.
         autoReaderGeneration = generation;
+        pendingAutoReaderGeneration = -1;
         postToClipper("setReader", Boolean.TRUE);
     }
 
@@ -1011,6 +1037,10 @@ public final class MainActivity extends ComponentActivity implements
                 clipperPort = port;
                 port.setDelegate(clipperPortDelegate);
                 settingsFileSync.check();
+                if (navigation != null
+                        && pendingAutoReaderGeneration == navigation.currentGeneration()) {
+                    maybeOpenInReader(pendingAutoReaderGeneration);
+                }
                 requestPageToolsState();
                 updatePageTools();
             });
@@ -3359,6 +3389,14 @@ public final class MainActivity extends ComponentActivity implements
             clipperExtension.setActionDelegate(null);
             clipperExtension.setTabDelegate(null);
             clipperExtension.setMessageDelegate(null, NATIVE_APP);
+        }
+        // The clipper's port outlives this activity (the runtime is app-wide).
+        // Close it so the bridge reconnects and the next activity (after a
+        // theme change, for example) gets its own port.
+        if (clipperPort != null) {
+            clipperPort.setDelegate(null);
+            clipperPort.disconnect();
+            clipperPort = null;
         }
         discardPopup();
         if (pageView != null) {

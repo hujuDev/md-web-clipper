@@ -31,9 +31,25 @@ public final class ClipperApplication extends Application {
         GeckoRuntimeSettings settings = new GeckoRuntimeSettings.Builder()
                 .remoteDebuggingEnabled(true)
                 .consoleOutput(BuildConfig.DEBUG)
+                .preferredColorScheme(geckoColorScheme(AppSettings.themeMode(this)))
                 .build();
         runtime = GeckoRuntime.create(this, settings);
         runtime.warmUp();
+    }
+
+    /**
+     * Pages, the clipper and its reading view ("auto" appearance) follow the
+     * app's theme choice rather than only the system's.
+     */
+    static int geckoColorScheme(AppSettings.ThemeMode mode) {
+        switch (mode) {
+            case LIGHT:
+                return GeckoRuntimeSettings.COLOR_SCHEME_LIGHT;
+            case DARK:
+                return GeckoRuntimeSettings.COLOR_SCHEME_DARK;
+            default:
+                return GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM;
+        }
     }
 
     public GeckoRuntime getRuntime() {
