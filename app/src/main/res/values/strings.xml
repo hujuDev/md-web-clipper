@@ -115,4 +115,10 @@
     <string name="clipper_settings_unavailable">The clipper is still starting. Try again in a moment.</string>
     <string name="download_saved">File saved</string>
     <string name="download_failed">Could not save the file</string>
+    <string name="action_page_menu">More page options</string>
+    <string name="menu_open_in_browser">Open in browser</string>
+    <string name="menu_share_link">Share link</string>
+    <string name="menu_copy_link">Copy link</string>
+    <string name="toast_no_browser">No browser app found</string>
+    <string name="toast_link_copied">Link copied</string>
 </resources>

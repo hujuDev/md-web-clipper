@@ -111,6 +111,7 @@ public final class MainActivity extends ComponentActivity implements
     private static final String NATIVE_APP = "webclipper";
     private FaviconStore favicons;
     private ImageButton historyButton;
+    private ImageButton pageMenuButton;
     private ImageButton settingsButton;
     private HistoryPanel historyPanel;
     private SettingsPanel settingsPanel;
@@ -131,6 +132,12 @@ public final class MainActivity extends ComponentActivity implements
     private long typedLoadGeneration = -1;
     /** Generation whose load failed because the host doesn't exist, else -1. */
     private long unknownHostGeneration = -1;
+    /**
+     * Generation whose latest page start was an app link (webclipper: or
+     * obsidian:) that onLoadRequest denied. Gecko still reports a start and a
+     * failed stop for it; neither is a page load.
+     */
+    private long interceptedLoadGeneration = -1;
     private String currentPageTitle;
     private ClipContext pendingPopupContext;
     private ClipContext activePopupContext;
@@ -605,6 +612,13 @@ public final class MainActivity extends ComponentActivity implements
                 new LinearLayout.LayoutParams(dp(44), dp(44));
         settingsParams.setMarginStart(dp(2));
         bottomToolbar.addView(settingsButton, settingsParams);
+        pageMenuButton = toolbarButton(R.drawable.ic_more, R.string.action_page_menu);
+        pageMenuButton.setOnClickListener(this::showPageMenu);
+        pageMenuButton.setVisibility(View.GONE);
+        bottomToolbar.addView(
+                pageMenuButton,
+                new LinearLayout.LayoutParams(dp(40), dp(44))
+        );
         // The main action: a labelled pill at the thumb end of the toolbar.
         surfaceToggleButton = new Button(this);
         surfaceToggleButton.setAllCaps(false);
@@ -686,11 +700,73 @@ public final class MainActivity extends ComponentActivity implements
         boolean onWebPage = navigation != null && isWebUrl(navigation.currentUrl());
         boolean editing = addressInput != null && addressInput.hasFocus();
         pageToolsRow.setVisibility(onWebPage && !editing ? View.VISIBLE : View.GONE);
+        if (pageMenuButton != null) {
+            pageMenuButton.setVisibility(onWebPage && !editing ? View.VISIBLE : View.GONE);
+        }
         boolean toolsReady = clipperPort != null && pageSession != null && pageSession.isOpen();
         styleToolChip(readerChip, readerActive, toolsReady,
                 R.string.tool_reader_on, R.string.tool_reader_off);
         styleToolChip(highlightChip, highlighterActive, toolsReady,
                 R.string.tool_highlight_on, R.string.tool_highlight_off);
+    }
+
+    private void showPageMenu(View anchor) {
+        String url = navigation != null ? navigation.currentUrl() : null;
+        if (!isWebUrl(url)) {
+            return;
+        }
+        android.widget.PopupMenu menu = new android.widget.PopupMenu(this, anchor);
+        menu.getMenu().add(0, 1, 0, R.string.menu_open_in_browser);
+        menu.getMenu().add(0, 2, 1, R.string.menu_share_link);
+        menu.getMenu().add(0, 3, 2, R.string.menu_copy_link);
+        menu.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case 1:
+                    openInBrowser(url);
+                    return true;
+                case 2:
+                    Intent share = new Intent(Intent.ACTION_SEND)
+                            .setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, url);
+                    if (currentPageTitle != null && !currentPageTitle.isBlank()) {
+                        share.putExtra(Intent.EXTRA_SUBJECT, currentPageTitle);
+                    }
+                    startActivity(Intent.createChooser(share, null));
+                    return true;
+                case 3:
+                    android.content.ClipboardManager clipboard =
+                            getSystemService(android.content.ClipboardManager.class);
+                    if (clipboard != null) {
+                        clipboard.setPrimaryClip(
+                                android.content.ClipData.newRawUri(null, Uri.parse(url)));
+                        // Android 13+ shows its own copy confirmation.
+                        if (android.os.Build.VERSION.SDK_INT < 33) {
+                            Toast.makeText(this, R.string.toast_link_copied,
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                    return true;
+                default:
+                    return false;
+            }
+        });
+        menu.show();
+    }
+
+    /**
+     * Hands the page to the user's default browser. The selector keeps
+     * Android from offering this app, which also handles web links.
+     */
+    private void openInBrowser(String url) {
+        Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addCategory(Intent.CATEGORY_BROWSABLE);
+        view.setSelector(Intent.makeMainSelectorActivity(
+                Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER));
+        try {
+            startActivity(view);
+        } catch (android.content.ActivityNotFoundException error) {
+            Toast.makeText(this, R.string.toast_no_browser, Toast.LENGTH_SHORT).show();
+        }
     }
 
     /** Reader and Highlight act on the page, so they also bring it back into view. */
@@ -1207,7 +1283,12 @@ public final class MainActivity extends ComponentActivity implements
             @Override
             public void onPageStart(GeckoSession source, String url) {
                 Log.d(TAG, "Page start gen=" + generation + " current=" + isCurrentPageCallback(source, generation) + " " + (url != null && url.startsWith("data:") ? "data:…" : url));
+                if (isCurrentPageCallback(source, generation) && isAppLink(url)) {
+                    interceptedLoadGeneration = generation;
+                    return;
+                }
                 if (isCurrentPageCallback(source, generation)) {
+                    interceptedLoadGeneration = -1;
                     documentRevision++;
                     currentPageTitle = null;
                     if (popupSession != null
@@ -1251,6 +1332,12 @@ public final class MainActivity extends ComponentActivity implements
             @Override
             public void onPageStop(GeckoSession source, boolean success) {
                 Log.d(TAG, "Page stop gen=" + generation + " current=" + isCurrentPageCallback(source, generation) + " success=" + success);
+                if (isCurrentPageCallback(source, generation)
+                        && interceptedLoadGeneration == generation) {
+                    // The page under the denied app link is still showing.
+                    interceptedLoadGeneration = -1;
+                    return;
+                }
                 if (isCurrentPageCallback(source, generation)) {
                     setPageProgress(success ? 100 : 0, false);
                     navigation.onPageLoaded(generation, success);
@@ -3007,6 +3094,12 @@ public final class MainActivity extends ComponentActivity implements
 
     private void setStatus(String message, int colorResource) {
         Log.d(TAG, message);
+    }
+
+    /** Links the app handles itself and denies to Gecko. */
+    private static boolean isAppLink(String url) {
+        return url != null
+                && (url.startsWith(HomePage.SCHEME) || isObsidianUri(url));
     }
 
     private static boolean isObsidianUri(String url) {
