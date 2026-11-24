@@ -57,6 +57,14 @@ final class HistoryPanel extends LinearLayout {
         Ui.Header header = Ui.header(context, R.string.history_title, view -> listener.onClose());
         backButton = header.back;
         clearButton = Ui.textButton(context, R.string.action_clear);
+        android.graphics.drawable.Drawable trash = context.getDrawable(R.drawable.ic_delete);
+        if (trash != null) {
+            trash = trash.mutate();
+            trash.setTint(context.getColor(R.color.clipper_primary));
+            trash.setBounds(0, 0, Ui.dp(context, 18), Ui.dp(context, 18));
+        }
+        clearButton.setCompoundDrawablesRelative(trash, null, null, null);
+        clearButton.setCompoundDrawablePadding(Ui.dp(context, 6));
         clearButton.setOnClickListener(view -> listener.onClearRequested());
         header.addAction(clearButton);
         addView(header.view, new LayoutParams(
@@ -180,7 +188,7 @@ final class HistoryPanel extends LinearLayout {
 
         LinearLayout item = new LinearLayout(getContext());
         item.setGravity(Gravity.CENTER_VERTICAL);
-        item.setMinimumHeight(dp(64));
+        item.setMinimumHeight(dp(72));
         item.setPadding(dp(20), dp(10), dp(8), dp(10));
         item.setBackgroundResource(R.drawable.bg_row);
         item.setOnClickListener(view -> listener.onOpenPage(entry));
@@ -231,19 +239,32 @@ final class HistoryPanel extends LinearLayout {
         );
         meta.append(getContext().getString(status[0]))
                 .append(" \u00B7 ")
-                .append(time)
-                .append(" \u00B7 ")
-                .append(host);
+                .append(time);
+
+        if (host != null && !host.isBlank() && !host.equals(displayTitle(entry, host))) {
+            TextView hostView = Ui.text(getContext(), host, 13, R.color.clipper_text_muted);
+            hostView.setMaxLines(1);
+            hostView.setEllipsize(TextUtils.TruncateAt.END);
+            LayoutParams hostParams = new LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hostParams.topMargin = dp(1);
+            text.addView(hostView, hostParams);
+        }
+
+        LinearLayout metaLine = new LinearLayout(getContext());
+        metaLine.setGravity(Gravity.CENTER_VERTICAL);
+        LayoutParams metaLineParams = new LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        metaLineParams.topMargin = dp(2);
+        text.addView(metaLine, metaLineParams);
+
         TextView metaView = Ui.text(getContext(), meta, 13, R.color.clipper_text_muted);
         metaView.setMaxLines(1);
         metaView.setEllipsize(TextUtils.TruncateAt.END);
-        LayoutParams metaParams = new LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        metaParams.topMargin = dp(2);
-        text.addView(metaView, metaParams);
+        metaLine.addView(metaView, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         if (noteOpenUri != null && !noteOpenUri.isBlank()) {
-            item.addView(createNoteButton(entry), noteButtonParams());
+            metaLine.addView(createNoteButton(entry), noteButtonParams());
         }
 
         item.setContentDescription(displayTitle(entry, host) + ", "
@@ -251,17 +272,17 @@ final class HistoryPanel extends LinearLayout {
         return item;
     }
 
-    /** An outlined "Open note" pill with a document icon, so it reads as an action. */
+    /** A small outlined "Open note" chip at the end of the status line. */
     private Button createNoteButton(ClipHistoryEntry entry) {
         Button note = Ui.textButton(getContext(), R.string.history_open_note);
-        note.setTextSize(13);
+        note.setTextSize(12);
         note.setBackgroundResource(R.drawable.bg_tool_chip);
-        note.setPadding(dp(10), 0, dp(12), 0);
-        note.setCompoundDrawablePadding(dp(5));
+        note.setPadding(dp(8), 0, dp(10), 0);
+        note.setCompoundDrawablePadding(dp(4));
         android.graphics.drawable.Drawable icon = getContext().getDrawable(R.drawable.ic_note);
         if (icon != null) {
             icon = icon.mutate();
-            icon.setBounds(0, 0, dp(16), dp(16));
+            icon.setBounds(0, 0, dp(14), dp(14));
         }
         note.setCompoundDrawablesRelative(icon, null, null, null);
         note.setContentDescription(getContext().getString(R.string.history_open_note_description));
@@ -271,9 +292,9 @@ final class HistoryPanel extends LinearLayout {
     }
 
     private LayoutParams noteButtonParams() {
-        LayoutParams params = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(32));
+        LayoutParams params = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(24));
         params.setMarginStart(dp(8));
-        params.setMarginEnd(dp(8));
+        params.setMarginEnd(dp(12));
         return params;
     }
 

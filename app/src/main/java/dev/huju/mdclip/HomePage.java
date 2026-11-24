@@ -119,7 +119,7 @@ final class HomePage {
                 .append(".primary:active{opacity:.85}")
                 .append(".label{font-size:12px;letter-spacing:.06em;text-transform:uppercase;")
                 .append("font-weight:500;color:").append(theme.muted).append(";margin:30px 20px 4px}")
-                .append(".row{display:flex;align-items:center;min-height:64px}")
+                .append(".row{position:relative;display:flex;align-items:center;min-height:72px}")
                 .append(".row+.row .main{border-top:1px solid ").append(theme.border).append('}')
                 .append(".open{display:flex;align-items:center;gap:16px;flex:1;min-width:0;")
                 .append("padding:0 0 0 20px;text-decoration:none;color:inherit;align-self:stretch}")
@@ -131,13 +131,14 @@ final class HomePage {
                 .append("justify-content:center;padding:10px 0}")
                 .append(".title{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;")
                 .append("text-overflow:ellipsis}")
-                .append(".meta{font-size:13px;color:").append(theme.muted)
+                .append(".host,.meta{font-size:13px;line-height:18px;color:").append(theme.muted)
                 .append(";margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}")
-                .append(".note{flex:none;margin:0 16px 0 8px;height:32px;padding:0 12px 0 10px;")
-                .append("border-radius:16px;display:flex;gap:5px;align-items:center;")
-                .append("text-decoration:none;font-size:13px;font-weight:500;color:")
+                .append(".open{padding-right:16px}.with-note .meta{padding-right:96px}")
+                .append(".note{position:absolute;right:16px;bottom:8px;height:22px;padding:0 9px 0 7px;")
+                .append("border-radius:11px;display:flex;gap:4px;align-items:center;")
+                .append("text-decoration:none;font-size:12px;font-weight:500;color:")
                 .append(theme.accent).append(";border:1px solid ").append(theme.border).append('}')
-                .append(".note svg{width:16px;height:16px;fill:currentColor}")
+                .append(".note svg{width:14px;height:14px;fill:currentColor}")
                 .append(".badge img{width:22px;height:22px;display:block}")
                 .append(".all{display:block;text-align:center;margin-top:14px;padding:12px;")
                 .append("font-size:15px;font-weight:500;color:").append(theme.accent)
@@ -152,15 +153,19 @@ final class HomePage {
             html.append("<p class=\"label\">Recent</p>");
             for (Item item : recent) {
                 String id = encode(item.entryId);
-                html.append("<div class=\"row\"><a class=\"open\" href=\"").append(SCHEME)
+                html.append(item.canOpenNote ? "<div class=\"row with-note\">" : "<div class=\"row\">")
+                        .append("<a class=\"open\" href=\"").append(SCHEME)
                         .append("open-page?id=").append(id).append("\">")
                         .append("<span class=\"badge\">").append(badge(item))
                         .append("</span><span class=\"main\"><span class=\"title\">")
-                        .append(escape(item.title)).append("</span><span class=\"meta\">")
+                        .append(escape(item.title)).append("</span>");
+                if (item.host != null && !item.host.isBlank() && !item.host.equals(item.title)) {
+                    html.append("<span class=\"host\">").append(escape(item.host)).append("</span>");
+                }
+                html.append("<span class=\"meta\">")
                         .append("<span style=\"color:").append(escape(item.statusColor))
                         .append("\">&#9679;</span> ").append(escape(item.status))
                         .append(" &middot; ").append(escape(item.time))
-                        .append(" &middot; ").append(escape(item.host))
                         .append("</span></span></a>");
                 if (item.canOpenNote) {
                     html.append("<a class=\"note\" aria-label=\"Open the note in Obsidian\" href=\"")
