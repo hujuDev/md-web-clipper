@@ -100,15 +100,11 @@ final class SettingsPanel extends LinearLayout {
         header.title.setText(R.string.settings_title);
         content.removeAllViews();
 
-        // The clipper's own settings (what ends up in the note) are the Web
-        // Clipper's settings page, shared with the desktop extension. The rest
-        // of this page is about the app.
-        content.addView(Ui.sectionLabel(getContext(),
-                getContext().getString(R.string.settings_clipper_section)));
-        content.addView(createClipperCard());
-        View appNote = infoCard(R.string.settings_app_intro);
-        ((LayoutParams) appNote.getLayoutParams()).topMargin = dp(12);
-        content.addView(appNote);
+        // Two groups: the Web Clipper's own settings (shared with the browser
+        // extension), then the settings that only exist in this app.
+        content.addView(groupHeader(R.drawable.ic_clip,
+                R.string.settings_group_clipper, R.string.settings_group_clipper_summary, false));
+        content.addView(createClipperButton());
 
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_sync_section)));
@@ -129,6 +125,8 @@ final class SettingsPanel extends LinearLayout {
             ));
         }
 
+        content.addView(groupHeader(R.drawable.ic_phone,
+                R.string.settings_group_app, R.string.settings_group_app_summary, true));
         content.addView(Ui.sectionLabel(getContext(),
                 getContext().getString(R.string.settings_opening_section)));
         content.addView(switchRow(
@@ -192,11 +190,49 @@ final class SettingsPanel extends LinearLayout {
     }
 
     /** An info card explaining the clipper, holding the button to its settings. */
-    private View createClipperCard() {
-        LinearLayout card = infoCard(R.string.settings_clipper_intro);
-        card.getChildAt(0).setPadding(dp(16), dp(14), dp(20), dp(4));
+    /**
+     * A group heading: larger than the section labels below it, with an icon
+     * and a one-line explanation. {@code separated} adds a rule above it.
+     */
+    private View groupHeader(int iconResource, int title, int summary, boolean separated) {
+        LinearLayout group = new LinearLayout(getContext());
+        group.setOrientation(VERTICAL);
+        if (separated) {
+            View rule = new View(getContext());
+            rule.setBackgroundColor(getContext().getColor(R.color.clipper_border));
+            LayoutParams ruleParams = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
+            ruleParams.topMargin = dp(28);
+            group.addView(rule, ruleParams);
+        }
+        LinearLayout heading = new LinearLayout(getContext());
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        heading.setPadding(dp(20), dp(separated ? 22 : 16), dp(20), 0);
+        android.widget.ImageView icon = new android.widget.ImageView(getContext());
+        icon.setImageResource(iconResource);
+        icon.setImageTintList(android.content.res.ColorStateList.valueOf(
+                getContext().getColor(R.color.clipper_primary)));
+        icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LayoutParams iconParams = new LayoutParams(dp(24), dp(24));
+        iconParams.setMarginEnd(dp(12));
+        heading.addView(icon, iconParams);
+        TextView titleView = Ui.text(getContext(), getContext().getString(title), 20,
+                R.color.clipper_text);
+        titleView.setTypeface(Typeface.DEFAULT_BOLD);
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            titleView.setAccessibilityHeading(true);
+        }
+        heading.addView(titleView);
+        group.addView(heading);
+        TextView summaryView = Ui.text(getContext(), getContext().getString(summary), 13,
+                R.color.clipper_text_muted);
+        summaryView.setLineSpacing(0, 1.12f);
+        summaryView.setPadding(dp(56), dp(2), dp(20), 0);
+        group.addView(summaryView);
+        return group;
+    }
 
-        // A real button, so it's clearly the way in.
+    /** A real button, so it's clearly the way into the clipper's own settings. */
+    private View createClipperButton() {
         Button open = Ui.textButton(getContext(), R.string.settings_clipper_open);
         open.setBackgroundResource(R.drawable.bg_soft_button);
         open.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
@@ -218,40 +254,10 @@ final class SettingsPanel extends LinearLayout {
         open.setCompoundDrawablesRelative(gear, null, chevron, null);
         open.setOnClickListener(view -> listener.onOpenClipperSettings(null));
         LayoutParams openParams = new LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(48));
-        openParams.setMargins(dp(14), dp(6), dp(14), dp(14));
-        card.addView(open, openParams);
-
-        return card;
-    }
-
-    /** A rounded card with an info icon and a short explanation. */
-    private LinearLayout infoCard(int textResource) {
-        LinearLayout card = new LinearLayout(getContext());
-        card.setOrientation(VERTICAL);
-        card.setBackgroundResource(R.drawable.bg_info_card);
-        card.setClipToOutline(true);
-
-        LinearLayout info = new LinearLayout(getContext());
-        info.setPadding(dp(16), dp(14), dp(20), dp(14));
-        android.widget.ImageView icon = new android.widget.ImageView(getContext());
-        icon.setImageResource(R.drawable.ic_info);
-        icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LayoutParams iconParams = new LayoutParams(dp(20), dp(20));
-        iconParams.topMargin = dp(1);
-        iconParams.setMarginEnd(dp(12));
-        info.addView(icon, iconParams);
-        TextView text = Ui.text(getContext(), getContext().getString(textResource), 13,
-                R.color.clipper_text_muted);
-        text.setLineSpacing(0, 1.12f);
-        info.addView(text, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        card.addView(info);
-
-        LayoutParams cardParams = new LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        cardParams.setMargins(dp(16), dp(4), dp(16), 0);
-        card.setLayoutParams(cardParams);
-        return card;
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(52));
+        openParams.setMargins(dp(16), dp(14), dp(16), dp(4));
+        open.setLayoutParams(openParams);
+        return open;
     }
 
     /** Updates the followed settings file; null means sync is off. */
