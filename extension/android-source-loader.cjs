@@ -68,6 +68,11 @@ const readerPatches = [
     "\t\ttriggerGroup.appendChild(addToObsidianBtn);\n",
     "",
   ],
+  // The app's page tool row has Highlight; don't show it twice.
+  [
+    "\t\ttriggerGroup.appendChild(highlighterBtn);\n",
+    "",
+  ],
 ];
 
 const fs = require("fs");
