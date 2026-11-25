@@ -186,6 +186,21 @@ settingsHtml = settingsHtml.replace(
 );
 fs.writeFileSync(settingsPath, settingsHtml);
 
+// The reader hides the highlighter bar (count, clear, undo/redo) because on
+// desktop its toolbar has a highlight button. The app removes that button and
+// highlights from its own tool row, so show the bar like on a normal page. On
+// phones it sits at the bottom, clear of the reader toolbar at the top right.
+const readerCssPath = path.join(targetDir, "reader.css");
+const readerCss = fs.readFileSync(readerCssPath, "utf8");
+const hiddenMenuRule = ".obsidian-reader-active .obsidian-highlighter-menu{display:none !important}";
+if (!readerCss.includes(hiddenMenuRule)) {
+  throw new Error("reader.css no longer hides the highlighter menu the expected way");
+}
+fs.writeFileSync(
+  readerCssPath,
+  readerCss.replace(hiddenMenuRule, ".obsidian-reader-active .obsidian-highlighter-menu{display:flex !important}"),
+);
+
 // Upstream calls showError('failedToToggleHighlighter') without defining the
 // message, so the popup shows the raw key. Add an English fallback.
 const englishMessagesPath = path.join(targetDir, "_locales", "en", "messages.json");
