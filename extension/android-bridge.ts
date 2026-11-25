@@ -51,7 +51,42 @@ async function androidPostState(): Promise<void> {
 	} catch {}
 }
 
+// Leaving the reader reloads the page, and the page turns the highlighter off
+// as it unloads. Tabs listed here get it back once the reload has finished.
+const androidRestoreHighlighter = new Map<number, number>();
+
+async function androidEnableHighlighter(tabId: number): Promise<void> {
+	// The content script may not answer the moment the page completes.
+	for (let attempt = 0; attempt < 6; attempt++) {
+		try {
+			highlighterModeState[tabId] = true;
+			await browser.tabs.sendMessage(tabId, { action: 'setHighlighterMode', isActive: true });
+			debouncedUpdateContextMenu(tabId);
+			androidPostState();
+			return;
+		} catch {
+			highlighterModeState[tabId] = false;
+			await new Promise(resolve => setTimeout(resolve, 300));
+		}
+	}
+	androidPostState();
+}
+
+browser.tabs.onUpdated.addListener((tabId: number, changeInfo: any) => {
+	if (changeInfo.status !== 'complete') return;
+	const since = androidRestoreHighlighter.get(tabId);
+	if (since === undefined) return;
+	androidRestoreHighlighter.delete(tabId);
+	// Only for the reload that leaving the reader causes, not a later page.
+	if (Date.now() - since < 15000) {
+		androidEnableHighlighter(tabId);
+	}
+});
+
 async function androidToggleReader(tabId: number): Promise<void> {
+	if (getHighlighterModeForTab(tabId) && await androidReaderActive(tabId)) {
+		androidRestoreHighlighter.set(tabId, Date.now());
+	}
 	if (await exitReaderPageIfNeeded(tabId)) return;
 	await injectReaderScript(tabId);
 	try {
