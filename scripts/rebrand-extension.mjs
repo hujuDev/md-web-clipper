@@ -182,6 +182,12 @@ settingsHtml = settingsHtml.replace(
     " .setting-item:has(#export-all-settings-btn)," +
     " .setting-item:has(#import-all-settings-btn)" +
     " { display: none !important; }" +
+    // The reader theme previews sit in a repeat(2, 1fr) grid on phones, and
+    // a 1fr column can't shrink below its longest word. In the serif reading
+    // font the bold titles ("Catppuccin") are wider than half the screen, so
+    // the whole Reader section spilled off the right edge. Let them shrink;
+    // the preview card already clips its content.
+    " .reader-theme-option { min-width: 0; }" +
     "</style>\n</head>",
 );
 fs.writeFileSync(settingsPath, settingsHtml);
