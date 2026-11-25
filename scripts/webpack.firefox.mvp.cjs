@@ -29,7 +29,7 @@ module.exports = (env, argv) => {
     config.module = config.module ?? {};
     config.module.rules = [
       {
-        test: /[\\/]src[\\/](background|core[\\/]popup|utils[\\/]hotkeys|utils[\\/]reader)\.ts$/,
+        test: /[\\/]src[\\/](background|core[\\/]popup|utils[\\/]hotkeys|utils[\\/]reader|utils[\\/]highlighter)\.ts$/,
         enforce: "pre",
         use: path.join(__dirname, "..", "extension", "android-source-loader.cjs"),
       },

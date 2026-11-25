@@ -93,6 +93,17 @@ const readerPatches = [
   ],
 ];
 
+// src/utils/highlighter.ts: loading the saved highlights doesn't refresh the
+// highlighter bar. When the app turns highlighting back on right after a
+// reload (leaving the reader), the bar is drawn before they load and shows 0.
+const highlighterPatches = [
+  [
+    "\t\tbumpHighlightsVersion();\n\t}\n\tlastAppliedVersion = highlightsVersion;\n}\n",
+    "\t\tbumpHighlightsVersion();\n\t}\n\tlastAppliedVersion = highlightsVersion;\n" +
+      "\tif (document.body.classList.contains('obsidian-highlighter-active')) updateHighlighterMenu();\n}\n",
+  ],
+];
+
 const fs = require("fs");
 const path = require("path");
 // Appended to src/background.ts: the native port the app's page tools use.
@@ -111,7 +122,9 @@ module.exports = function androidSourceLoader(source) {
         ? hotkeysPatches
         : file.endsWith("/src/utils/reader.ts")
           ? readerPatches
-          : [];
+          : file.endsWith("/src/utils/highlighter.ts")
+            ? highlighterPatches
+            : [];
   let patched = source;
   for (const [from, to] of patches) {
     const count = patched.split(from).length - 1;
