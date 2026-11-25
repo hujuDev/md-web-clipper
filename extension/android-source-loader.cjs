@@ -78,6 +78,19 @@ const readerPatches = [
     "\t\ttriggerGroup.appendChild(clipButton);\n",
     "",
   ],
+  // Entering the reader strips the body's attributes, including the
+  // obsidian-highlighter-active class it later checks to re-activate the
+  // highlighter. So with highlighting on, the bar (count, clear, undo) never
+  // came back. Remember the state before the body is cleared.
+  [
+    "\t\t\t// Clear body attributes\n",
+    "\t\t\tconst wasHighlighterActive = doc.body.classList.contains('obsidian-highlighter-active');\n" +
+      "\t\t\t// Clear body attributes\n",
+  ],
+  [
+    "\t\t\tif (doc.body.classList.contains('obsidian-highlighter-active')) {\n\t\t\t\thl().toggleHighlighterMenu(true);\n",
+    "\t\t\tif (wasHighlighterActive) {\n\t\t\t\thl().toggleHighlighterMenu(true);\n",
+  ],
 ];
 
 const fs = require("fs");
