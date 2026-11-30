@@ -10,13 +10,12 @@ if [[ ! -f "${upstream_dir}/package-lock.json" ]]; then
 fi
 
 cd "${upstream_dir}"
-npm install --package-lock=false --no-audit --no-fund
-npm install \
-    --no-save \
-    --package-lock=false \
-    --no-audit \
-    --no-fund \
-    terser-webpack-plugin@5.4.0
+# The pinned upstream lockfile disagrees with its package.json (@emnapi/*), so
+# `npm ci` would refuse it. Install exactly from our corrected copy, then put
+# upstream's file back so the submodule stays untouched.
+trap 'git -C "${upstream_dir}" checkout --quiet -- package-lock.json' EXIT
+cp "${project_dir}/extension/upstream-package-lock.json" package-lock.json
+npm ci --no-audit --no-fund
 node --test "${project_dir}/extension/reliable-defuddle.test.mjs"
 ./node_modules/.bin/webpack \
     --config "${project_dir}/scripts/webpack.firefox.mvp.cjs" \

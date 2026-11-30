@@ -137,14 +137,16 @@ is present in both assembled APKs.
 
 ## Upstream build note
 
-At pinned commit `04f454da835eba4aaccdfe5dc599b56d0558527f`, `npm ci`
-fails because `package.json` and `package-lock.json` disagree about several
-`@emnapi/*` transitive packages. The preparation script therefore runs
-`npm install --package-lock=false` so the upstream checkout and lockfile remain
-unchanged. The checkout's Webpack configuration also imports
-`terser-webpack-plugin`, which is present in the lockfile but absent from
-`package.json`; the script installs the lockfile's `5.4.0` version without
-saving it.
+At pinned commit `04f454da835eba4aaccdfe5dc599b56d0558527f`, upstream's
+`package-lock.json` disagrees with its `package.json` about several
+`@emnapi/*` transitive packages, so `npm ci` refuses it. The repository keeps a
+corrected copy, `extension/upstream-package-lock.json` (the upstream lockfile
+with only those entries re-resolved). `scripts/prepare-extension.sh` installs
+from it with `npm ci` and then restores upstream's file, so extension builds
+are reproducible and the submodule stays untouched. Regenerate it with
+`npm install --package-lock-only` in the submodule after moving the pin.
+Upstream's Webpack configuration imports `terser-webpack-plugin`, which is in
+the lockfile (5.4.0) but not in `package.json`; `npm ci` installs it anyway.
 
 The current dependency graph also reports six WebExtension listener return-type
 errors even though those listeners are valid at runtime. The local Webpack
