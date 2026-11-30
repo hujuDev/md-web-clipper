@@ -14,17 +14,15 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.Executor
 
 /**
  * Site icons for history rows, one 64px PNG per host in the app's files.
  * Icons come straight from the site (the page's own icon link, then
  * /favicon.ico); no third-party favicon service sees the history.
  */
-internal class FaviconStore(context: Context) {
+internal class FaviconStore(context: Context, private val executor: Executor) {
     private val directory = File(context.filesDir, "favicons")
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainThread = Handler(Looper.getMainLooper())
     private val memory = HashMap<String, Bitmap>()
     private val missing = HashSet<String>()

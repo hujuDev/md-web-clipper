@@ -192,16 +192,18 @@ class MainActivity :
         )
         runtime = (application as ClipperApplication).getRuntime()
         webPrompts = WebPrompts(this, fileTransfers::pickFiles)
-        historyRepository = ClipHistoryRepositories.create(this)
-        notePresence = NotePresenceTracker(this, historyRepository)
+        val container = appContainer
+        historyRepository = container.history
+        notePresence = container.notePresence
         saveHandoff = SaveHandoffController(this, historyRepository, notePresence, SaveHandoffHost())
-        favicons = FaviconStore(this)
+        favicons = container.favicons
         homeScreen = HomeScreen(this, historyRepository, notePresence, favicons)
         settingsFileSync = SettingsFileSync(
             this,
             clipperBridge::importSettings,
             clipperBridge::exportSettings,
             SettingsSyncListener(),
+            container.serialLane(),
         )
         if (savedInstanceState != null) {
             currentHistoryEntryId = savedInstanceState.getString(STATE_HISTORY_ENTRY_ID)

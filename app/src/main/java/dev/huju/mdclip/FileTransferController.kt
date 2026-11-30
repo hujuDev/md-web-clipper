@@ -10,7 +10,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.Locale
-import java.util.concurrent.Executors
+import java.util.concurrent.Executor
 import java.util.function.BooleanSupplier
 import java.util.function.Consumer
 import org.mozilla.geckoview.WebResponse
@@ -33,7 +33,9 @@ internal class FileTransferController(
 
     /** A finished download in the app cache, waiting for the user to pick where it goes. */
     private var pendingDownload: File? = null
-    private val io = Executors.newSingleThreadExecutor()
+
+    /** Downloads are spooled and saved in order; created on first use (the activity isn't attached yet). */
+    private val io: Executor by lazy { activity.appContainer.serialLane() }
 
     private val singleFilePicker = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         deliverFilePick(uri?.let { arrayOf(it) })

@@ -9,8 +9,7 @@ import android.util.Log
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.security.MessageDigest
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.Executor
 import java.util.function.BooleanSupplier
 import java.util.function.Predicate
 
@@ -28,6 +27,7 @@ internal class SettingsFileSync(
     private val sendToClipper: Predicate<String>,
     private val requestExport: BooleanSupplier,
     private val listener: Listener,
+    private val executor: Executor,
 ) {
     interface Listener {
         /** A new version was applied; the clipper's pages should reload. */
@@ -44,7 +44,6 @@ internal class SettingsFileSync(
     }
 
     private val context: Context = context.applicationContext
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainThread = Handler(Looper.getMainLooper())
 
     /** A just-created file waiting for the clipper's export. */

@@ -11,6 +11,9 @@ import org.mozilla.geckoview.GeckoRuntimeSettings
 class ClipperApplication : Application() {
     private var runtime: GeckoRuntime? = null
 
+    /** App-wide objects; only used in the main process. */
+    internal val container: AppContainer by lazy { AppContainer(this) }
+
     override fun onCreate() {
         super.onCreate()
         if (!isMainProcess()) {

@@ -43,7 +43,7 @@ class ClipSavedCallbackActivity : Activity() {
         }
 
         val changed = try {
-            ClipHistoryRepositories.create(this).markSaved(entryId, actualTarget)
+            appContainer.history.markSaved(entryId, actualTarget)
         } catch (error: RuntimeException) {
             Log.e(TAG, "Could not persist Obsidian save callback", error)
             return

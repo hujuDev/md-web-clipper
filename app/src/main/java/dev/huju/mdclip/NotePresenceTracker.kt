@@ -4,8 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
+import java.util.concurrent.Executor
 import java.util.function.Consumer
 
 /**
@@ -13,10 +12,13 @@ import java.util.function.Consumer
  * is recorded as saved for good; whether the note still exists is kept in
  * memory only, because the vault can change at any time.
  */
-internal class NotePresenceTracker(context: Context, private val repository: ClipHistoryRepository) {
+internal class NotePresenceTracker(
+    context: Context,
+    private val repository: ClipHistoryRepository,
+    private val executor: Executor,
+) {
     private val context: Context = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private var cache: Map<String, NotePresence> = HashMap()
 
     /** Main thread only. */
