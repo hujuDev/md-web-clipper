@@ -9,7 +9,7 @@ provides the SDK. Otherwise run `./scripts/bootstrap-android.sh`, which
 downloads a pinned JDK, SDK and Gradle into the project.
 
 ```bash
-git clone --recurse-submodules https://github.com/<you>/md-web-clipper.git
+git clone --recurse-submodules https://github.com/hujuDev/md-web-clipper.git
 cd md-web-clipper
 ./scripts/prepare-extension.sh   # builds the bundled Web Clipper extension
 ./scripts/build-debug.sh         # lint, unit tests, debug APKs
