@@ -9,7 +9,13 @@ properties, highlighter and reading view as the browser extension.
 ![Kotlin](https://img.shields.io/badge/Kotlin-100%25-7F52FF)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-<!-- Screenshots: home, clip view, history, settings (docs/images/). -->
+<p align="center">
+  <img src="docs/images/home.png" width="19%" alt="Home screen with recent clips">
+  <img src="docs/images/clip-view.png" width="19%" alt="The Web Clipper's clip view for a Wikipedia article">
+  <img src="docs/images/reading-view.png" width="19%" alt="Reading view with the Reader, Highlight and Clip buttons">
+  <img src="docs/images/history.png" width="19%" alt="History with sent and saved clips">
+  <img src="docs/images/settings.png" width="19%" alt="Settings">
+</p>
 
 The official Obsidian Web Clipper is a desktop browser extension, and mobile
 browsers don't run it. This app runs the real extension inside
