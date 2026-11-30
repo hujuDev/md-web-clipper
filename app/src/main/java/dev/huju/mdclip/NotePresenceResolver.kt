@@ -39,16 +39,17 @@ internal object NotePresenceResolver {
      */
     @JvmStatic
     fun check(entry: ClipHistoryEntry, files: VaultFiles, nowMillis: Long): EntryCheck {
-        val target = entry.target()
-        if (!entry.isSent() || target == null) {
+        val target = entry.target
+        val sentAt = entry.sentAt
+        if (sentAt == null || target == null) {
             return UNKNOWN
         }
-        if (entry.isSaved()) {
+        if (entry.isSaved) {
             return EntryCheck(resolve(target, files), null, 0)
         }
         val path = relativePath(target) ?: return UNKNOWN
 
-        val threshold = entry.sentAt() - CLOCK_SLACK_MILLIS
+        val threshold = sentAt - CLOCK_SLACK_MILLIS
         var best: List<String>? = null
         var bestModified = Long.MAX_VALUE
         var reachable = false
@@ -70,10 +71,10 @@ internal object NotePresenceResolver {
                 withoutMarkdownExtension(best.joinToString("/")),
             )
             if (actual != null) {
-                return EntryCheck(NotePresence.PRESENT, actual, max(entry.sentAt(), bestModified))
+                return EntryCheck(NotePresence.PRESENT, actual, max(sentAt, bestModified))
             }
         }
-        if (!reachable || nowMillis - entry.sentAt() <= CONFIRMATION_GRACE_MILLIS) {
+        if (!reachable || nowMillis - sentAt <= CONFIRMATION_GRACE_MILLIS) {
             return UNKNOWN
         }
         return EntryCheck(NotePresence.MISSING, null, 0)

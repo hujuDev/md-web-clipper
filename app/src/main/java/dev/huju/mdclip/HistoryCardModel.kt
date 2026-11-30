@@ -37,30 +37,30 @@ internal object HistoryCardModel {
     /** Delivery state only; whether the note still exists is shown separately. */
     @JvmStatic
     fun chip(entry: ClipHistoryEntry, presence: NotePresence?, nowMillis: Long): Chip {
-        if (entry.isSaved()) {
+        if (entry.isSaved) {
             return Chip.SAVED
         }
-        if (entry.isSent()) {
+        if (entry.isSent) {
             // Obsidian's x-success callback is not reliable (some versions
             // never send it), so only a note that is absent from the vault
             // counts against a clip.
             val unconfirmed = UnconfirmedClipNotice.isUnconfirmed(entry, nowMillis)
             return if (unconfirmed && presence == NotePresence.MISSING) Chip.NOT_CONFIRMED else Chip.SENT
         }
-        return if (entry.origin() == Origin.SHARE) Chip.SHARED else Chip.OPENED
+        return if (entry.origin == Origin.SHARE) Chip.SHARED else Chip.OPENED
     }
 
     @JvmStatic
     fun missingNote(entry: ClipHistoryEntry, presence: NotePresence?): MissingNote {
-        if (presence != NotePresence.MISSING || !entry.isSent()) {
+        if (presence != NotePresence.MISSING || !entry.isSent) {
             return MissingNote.NONE
         }
-        return if (entry.isSaved()) MissingNote.REMOVED else MissingNote.NEVER_ARRIVED
+        return if (entry.isSaved) MissingNote.REMOVED else MissingNote.NEVER_ARRIVED
     }
 
     /** When the entry last changed: saved, else sent, else received. */
     @JvmStatic
-    fun activityTime(entry: ClipHistoryEntry): Long = entry.savedAt() ?: entry.sentAt() ?: entry.receivedAt()
+    fun activityTime(entry: ClipHistoryEntry): Long = entry.savedAt ?: entry.sentAt ?: entry.receivedAt
 
     /**
      * Newest-first rows where pages that were only opened again (never sent)
@@ -74,7 +74,7 @@ internal object HistoryCardModel {
         for (entry in newestFirst(entries)) {
             val url = displayUrl(entry)
             val newer = if (url != null) byUrl[url] else null
-            if (newer != null && !entry.isSent()) {
+            if (newer != null && !entry.isSent) {
                 newer.entries.add(entry)
                 continue
             }
@@ -90,8 +90,8 @@ internal object HistoryCardModel {
     /** The resolved address, else the shared one. */
     @JvmStatic
     fun displayUrl(entry: ClipHistoryEntry): String? {
-        val resolved = entry.resolvedUrl()
-        return if (!resolved.isNullOrBlank()) resolved else entry.originalUrl()
+        val resolved = entry.resolvedUrl
+        return if (!resolved.isNullOrBlank()) resolved else entry.originalUrl
     }
 
     /** Whole calendar days between [time] and [now] in [zone]. */

@@ -15,10 +15,10 @@ internal class UnconfirmedClipNotice {
      * list, where they show as not confirmed.
      */
     fun takeUnconfirmed(newestFirst: List<ClipHistoryEntry>, nowMillis: Long): ClipHistoryEntry? {
-        val entry = newestFirst.firstOrNull { it.isSent() } ?: return null
+        val entry = newestFirst.firstOrNull { it.isSent } ?: return null
         if (!isUnconfirmed(entry, nowMillis) ||
-            nowMillis - entry.sentAt() > MAX_NOTICE_AGE_MILLIS ||
-            !reported.add(entry.id())
+            nowMillis - entry.sentAt!! > MAX_NOTICE_AGE_MILLIS ||
+            !reported.add(entry.id)
         ) {
             return null
         }
@@ -36,7 +36,7 @@ internal class UnconfirmedClipNotice {
         @JvmStatic
         fun isUnconfirmed(entry: ClipHistoryEntry?, nowMillis: Long): Boolean =
             millisUntilTimeout(entry, nowMillis) >= 0 &&
-                nowMillis > entry!!.sentAt() + CONFIRMATION_TIMEOUT_MILLIS
+                nowMillis > entry!!.sentAt!! + CONFIRMATION_TIMEOUT_MILLIS
 
         /**
          * Time left before a sent entry counts as unconfirmed, 0 when already
@@ -44,10 +44,11 @@ internal class UnconfirmedClipNotice {
          */
         @JvmStatic
         fun millisUntilTimeout(entry: ClipHistoryEntry?, nowMillis: Long): Long {
-            if (entry == null || !entry.isSent() || entry.isSaved()) {
+            val sentAt = entry?.sentAt
+            if (sentAt == null || entry.isSaved) {
                 return -1
             }
-            val deadline = entry.sentAt() + CONFIRMATION_TIMEOUT_MILLIS
+            val deadline = sentAt + CONFIRMATION_TIMEOUT_MILLIS
             return max(0, deadline - nowMillis)
         }
     }
