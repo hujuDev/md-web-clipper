@@ -8,7 +8,6 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Typeface;
 import android.net.Uri;
-import android.provider.DocumentsContract;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -30,8 +29,6 @@ import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import org.mozilla.geckoview.AllowOrDeny;
@@ -110,27 +107,24 @@ public final class MainActivity extends ComponentActivity implements
     private FaviconStore favicons;
     private SettingsFileSync settingsFileSync;
     /** The followed file while a new one is being written; released once that worked. */
-    private String settingsFileBeingReplaced;
-    private final ActivityResultLauncher<String[]> settingsFilePicker =
-            registerForActivityResult(
-                    new ActivityResultContracts.OpenDocument() {
-                        @Override
-                        public Intent createIntent(android.content.Context context, String[] input) {
-                            return startInVault(super.createIntent(context, input));
-                        }
-                    },
-                    this::onSettingsFilePicked
-            );
-    private final ActivityResultLauncher<String> settingsFileCreator =
-            registerForActivityResult(
-                    new ActivityResultContracts.CreateDocument("application/json") {
-                        @Override
-                        public Intent createIntent(android.content.Context context, String input) {
-                            return startInVault(super.createIntent(context, input));
-                        }
-                    },
-                    this::onSettingsFileCreatedByPicker
-            );
+    private final StorageAccessController storageAccess =
+            new StorageAccessController(this, new StorageAccessController.Host() {
+                @Override
+                public SettingsFileSync settingsFileSync() {
+                    return settingsFileSync;
+                }
+
+                @Override
+                public void onSettingsFileLabelChanged(String label) {
+                    settingsPanel.setSettingsFileLabel(label);
+                }
+
+                @Override
+                public void onVaultFolderChanged(String label) {
+                    settingsPanel.setVaultFolderLabel(label);
+                    renderHistory();
+                }
+            });
     private ImageButton historyButton;
     private ImageButton pageMenuButton;
     private ImageButton settingsButton;
@@ -174,11 +168,6 @@ public final class MainActivity extends ComponentActivity implements
     private String pendingHandoffHistoryEntryId;
     private String lastHandoffKey;
     private NotePresenceTracker notePresence;
-    private final ActivityResultLauncher<Uri> vaultFolderPicker =
-            registerForActivityResult(
-                    new ActivityResultContracts.OpenDocumentTree(),
-                    this::onVaultFolderPicked
-            );
     private WebPrompts webPrompts;
     private final FileTransferController fileTransfers =
             new FileTransferController(this, () -> this.destroying);
@@ -241,11 +230,7 @@ public final class MainActivity extends ComponentActivity implements
 
                     @Override
                     public void onSettingsFileCreated(Uri uri, String fileName) {
-                        if (settingsFileBeingReplaced != null
-                                && !settingsFileBeingReplaced.equals(uri.toString())) {
-                            releaseUri(settingsFileBeingReplaced);
-                        }
-                        settingsFileBeingReplaced = null;
+                        storageAccess.onSettingsFileCreated(uri);
                         settingsPanel.setSettingsFileLabel(fileName);
                         Toast.makeText(MainActivity.this,
                                 getString(R.string.settings_file_created, fileName),
@@ -254,15 +239,8 @@ public final class MainActivity extends ComponentActivity implements
 
                     @Override
                     public void onSettingsFileCreateFailed(Uri uri, String message) {
-                        settingsFileBeingReplaced = null;
                         // Drop the empty file the picker made and the access to it.
-                        try {
-                            DocumentsContract.deleteDocument(getContentResolver(), uri);
-                        } catch (Exception ignored) {
-                            // Left behind; harmless.
-                        }
-                        releaseUri(uri.toString());
-                        restoreSettingsFileLabel();
+                        storageAccess.onSettingsFileCreateFailed(uri);
                         Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show();
                     }
                 });
@@ -483,7 +461,7 @@ public final class MainActivity extends ComponentActivity implements
                 this,
                 BuildConfig.VERSION_NAME,
                 AppSettings.themeMode(this),
-                vaultFolderLabel(AppSettings.vaultFolderUri(this)),
+                StorageAccessController.vaultFolderLabel(AppSettings.vaultFolderUri(this)),
                 AppSettings.autoOpenClipper(this),
                 AppSettings.openInReader(this),
                 settingsFileSync.displayName(AppSettings.settingsFileUri(this)),
@@ -505,15 +483,12 @@ public final class MainActivity extends ComponentActivity implements
 
                     @Override
                     public void onChooseVaultFolder() {
-                        vaultFolderPicker.launch(null);
+                        storageAccess.chooseVaultFolder();
                     }
 
                     @Override
                     public void onClearVaultFolder() {
-                        releaseVaultFolder();
-                        AppSettings.setVaultFolderUri(MainActivity.this, null);
-                        settingsPanel.setVaultFolderLabel(null);
-                        renderHistory();
+                        storageAccess.clearVaultFolder();
                     }
 
                     @Override
@@ -534,15 +509,15 @@ public final class MainActivity extends ComponentActivity implements
                     @Override
                     public void onSettingsFileSyncChanged(boolean enabled) {
                         if (enabled) {
-                            chooseSettingsFile();
+                            storageAccess.chooseSettingsFile();
                         } else {
-                            stopSettingsFileSync();
+                            storageAccess.stopSettingsFileSync();
                         }
                     }
 
                     @Override
                     public void onChangeSettingsFile() {
-                        chooseSettingsFile();
+                        storageAccess.chooseSettingsFile();
                     }
                 }
         );
@@ -2542,165 +2517,6 @@ public final class MainActivity extends ComponentActivity implements
         }
         postToClipper("exportSettings", null);
         return true;
-    }
-
-    /** Create a new settings file or use an existing export. */
-    private void chooseSettingsFile() {
-        boolean[] chosen = {false};
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.settings_file_dialog_title)
-                .setItems(new CharSequence[] {
-                        getString(R.string.settings_file_create),
-                        getString(R.string.settings_file_pick)
-                }, (dialog, which) -> {
-                    chosen[0] = true;
-                    if (which == 0) {
-                        settingsFileCreator.launch(getString(R.string.settings_file_default_name));
-                    } else {
-                        settingsFilePicker.launch(new String[] {"*/*"});
-                    }
-                })
-                .setOnDismissListener(dialog -> {
-                    if (!chosen[0]) {
-                        restoreSettingsFileLabel();
-                    }
-                })
-                .show();
-    }
-
-    /** Shows the followed file again, e.g. to turn the switch back after a cancel. */
-    private void restoreSettingsFileLabel() {
-        String uri = AppSettings.settingsFileUri(this);
-        settingsPanel.setSettingsFileLabel(uri != null ? settingsFileSync.displayName(uri) : null);
-    }
-
-    /** Opens the system file pickers in the vault folder, when one is granted. */
-    private Intent startInVault(Intent intent) {
-        String tree = AppSettings.vaultFolderUri(this);
-        if (tree != null) {
-            try {
-                Uri treeUri = Uri.parse(tree);
-                intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
-                        DocumentsContract.buildDocumentUriUsingTree(
-                                treeUri, DocumentsContract.getTreeDocumentId(treeUri)));
-            } catch (RuntimeException ignored) {
-                // Fall back to the picker's own default location.
-            }
-        }
-        return intent;
-    }
-
-    private void onSettingsFileCreatedByPicker(Uri uri) {
-        if (uri == null) {
-            restoreSettingsFileLabel();
-            return;
-        }
-        try {
-            getContentResolver().takePersistableUriPermission(uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-        } catch (SecurityException error) {
-            Log.w(TAG, "Could not keep access to the new settings file", error);
-        }
-        settingsFileBeingReplaced = AppSettings.settingsFileUri(this);
-        settingsFileSync.createFile(uri);
-    }
-
-    private void onSettingsFilePicked(Uri uri) {
-        if (uri == null) {
-            // Cancelled: the switch goes back to how it was.
-            restoreSettingsFileLabel();
-            return;
-        }
-        try {
-            getContentResolver().takePersistableUriPermission(
-                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        } catch (SecurityException error) {
-            Log.w(TAG, "Could not keep access to the settings file", error);
-        }
-        releaseSettingsFile();
-        AppSettings.setSettingsFileUri(this, uri.toString());
-        settingsFileSync.reset();
-        settingsPanel.setSettingsFileLabel(settingsFileSync.displayName(uri.toString()));
-        settingsFileSync.check();
-    }
-
-    private void stopSettingsFileSync() {
-        releaseSettingsFile();
-        AppSettings.setSettingsFileUri(this, null);
-        settingsFileSync.reset();
-        settingsPanel.setSettingsFileLabel(null);
-    }
-
-    private void releaseSettingsFile() {
-        String previous = AppSettings.settingsFileUri(this);
-        if (previous != null) {
-            releaseUri(previous);
-        }
-    }
-
-    /** Gives up kept access to a file, whatever access was kept. */
-    private void releaseUri(String uri) {
-        for (android.content.UriPermission permission
-                : getContentResolver().getPersistedUriPermissions()) {
-            if (permission.getUri().toString().equals(uri)) {
-                int flags = (permission.isReadPermission() ? Intent.FLAG_GRANT_READ_URI_PERMISSION : 0)
-                        | (permission.isWritePermission() ? Intent.FLAG_GRANT_WRITE_URI_PERMISSION : 0);
-                try {
-                    getContentResolver().releasePersistableUriPermission(permission.getUri(), flags);
-                } catch (SecurityException ignored) {
-                    // Already gone.
-                }
-            }
-        }
-    }
-
-    private void onVaultFolderPicked(Uri uri) {
-        if (uri == null) {
-            return;
-        }
-        try {
-            getContentResolver().takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-            );
-        } catch (SecurityException error) {
-            Log.w(TAG, "Could not keep access to the vault folder", error);
-            Toast.makeText(this, R.string.settings_vault_none, Toast.LENGTH_LONG).show();
-            return;
-        }
-        releaseVaultFolder();
-        AppSettings.setVaultFolderUri(this, uri.toString());
-        settingsPanel.setVaultFolderLabel(vaultFolderLabel(uri.toString()));
-        renderHistory();
-    }
-
-    private void releaseVaultFolder() {
-        String previous = AppSettings.vaultFolderUri(this);
-        if (previous == null) {
-            return;
-        }
-        try {
-            getContentResolver().releasePersistableUriPermission(
-                    Uri.parse(previous),
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-            );
-        } catch (SecurityException ignored) {
-            // Already gone.
-        }
-    }
-
-    private static String vaultFolderLabel(String treeUri) {
-        if (treeUri == null) {
-            return null;
-        }
-        try {
-            String id = DocumentsContract.getTreeDocumentId(Uri.parse(treeUri));
-            int colon = id.indexOf(':');
-            String path = colon >= 0 ? id.substring(colon + 1) : id;
-            return path.isEmpty() ? id : path;
-        } catch (RuntimeException error) {
-            return null;
-        }
     }
 
     /**
