@@ -40,6 +40,7 @@
     <string name="status_restoring">Restoring released Gecko session…</string>
     <string name="status_failed">Page failed to load</string>
     <string name="status_note_opened">Opened note in Obsidian</string>
+    <string name="share_without_link">The shared text did not contain an HTTP or HTTPS URL.</string>
     <string name="status_obsidian_missing">Obsidian is not installed</string>
     <string name="obsidian_not_installed">No app is registered for obsidian: URLs.</string>
     <string name="status_saved">Saved in Obsidian · exact note confirmed</string>
