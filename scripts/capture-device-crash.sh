@@ -6,10 +6,10 @@ diagnostics_dir="${project_dir}/diagnostics"
 crash_log="${diagnostics_dir}/markdown-clipper-crash-log.txt"
 device_info="${diagnostics_dir}/device-info.txt"
 
-if [[ -x "${project_dir}/.android-sdk/platform-tools/adb" ]]; then
-    adb="${project_dir}/.android-sdk/platform-tools/adb"
-elif [[ -n "${ANDROID_HOME:-}" && -x "${ANDROID_HOME}/platform-tools/adb" ]]; then
+if [[ -n "${ANDROID_HOME:-}" && -x "${ANDROID_HOME}/platform-tools/adb" ]]; then
     adb="${ANDROID_HOME}/platform-tools/adb"
+elif [[ -x "${project_dir}/.android-sdk/platform-tools/adb" ]]; then
+    adb="${project_dir}/.android-sdk/platform-tools/adb"
 elif command -v adb >/dev/null 2>&1; then
     adb="$(command -v adb)"
 else

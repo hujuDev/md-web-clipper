@@ -19,10 +19,10 @@ EOF
 
 if [[ -n "${ADB:-}" ]]; then
     adb="${ADB}"
-elif [[ -x "${project_dir}/.android-sdk/platform-tools/adb" ]]; then
-    adb="${project_dir}/.android-sdk/platform-tools/adb"
 elif [[ -n "${ANDROID_HOME:-}" && -x "${ANDROID_HOME}/platform-tools/adb" ]]; then
     adb="${ANDROID_HOME}/platform-tools/adb"
+elif [[ -x "${project_dir}/.android-sdk/platform-tools/adb" ]]; then
+    adb="${project_dir}/.android-sdk/platform-tools/adb"
 elif command -v adb >/dev/null 2>&1; then
     adb="$(command -v adb)"
 else

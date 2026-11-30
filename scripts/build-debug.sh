@@ -5,10 +5,14 @@ project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 local_android_home="${project_dir}/.android-sdk"
 local_java_home="${project_dir}/.tooling/jdk-21.0.12+8"
 
-if [[ -d "${local_android_home}" ]]; then
+# An SDK and JDK from the environment (Android Studio, ANDROID_HOME,
+# local.properties) win; the project-local ones from bootstrap-android.sh are
+# the fallback.
+if [[ -z "${ANDROID_HOME:-}" && -z "${ANDROID_SDK_ROOT:-}" &&
+    ! -f "${project_dir}/local.properties" && -d "${local_android_home}" ]]; then
     export ANDROID_HOME="${local_android_home}"
 fi
-if [[ -x "${local_java_home}/bin/javac" ]]; then
+if [[ -z "${JAVA_HOME:-}" && -x "${local_java_home}/bin/javac" ]]; then
     export JAVA_HOME="${local_java_home}"
 fi
 
