@@ -51,6 +51,11 @@ android {
     }
 }
 
+base {
+    // APKs come out as md-clip-<version>-<abi>-<buildType>.apk.
+    archivesName = "md-clip-${android.defaultConfig.versionName}"
+}
+
 dependencies {
     implementation(libs.androidx.activity)
     implementation(libs.androidx.swiperefreshlayout)

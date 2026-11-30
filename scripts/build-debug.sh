@@ -36,8 +36,6 @@ fi
     testDebugUnitTest \
     assembleDebug
 
-arm64_apk="${project_dir}/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk"
-x86_64_apk="${project_dir}/app/build/outputs/apk/debug/app-x86_64-debug.apk"
 version_name="$(
     sed -nE 's/^[[:space:]]*versionName = "([^"]+)"/\1/p' \
         "${project_dir}/app/build.gradle.kts" |
@@ -48,6 +46,10 @@ if [[ -z "${version_name}" ]]; then
     echo "Could not determine versionName from app/build.gradle.kts." >&2
     exit 1
 fi
+
+apk_dir="${project_dir}/app/build/outputs/apk/debug"
+arm64_apk="${apk_dir}/md-clip-${version_name}-arm64-v8a-debug.apk"
+x86_64_apk="${apk_dir}/md-clip-${version_name}-x86_64-debug.apk"
 
 for apk in "${arm64_apk}" "${x86_64_apk}"; do
     if ! unzip -t \
