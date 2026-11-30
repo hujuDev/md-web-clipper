@@ -1,5 +1,6 @@
 package dev.huju.mdclip
 
+import java.util.Collections
 import kotlin.math.max
 
 /** Durable, bounded, newest-first clip history. */
@@ -157,7 +158,8 @@ internal class ClipHistoryRepository(
     }
 
     private fun persist(updated: List<ClipHistoryEntry>) {
-        val snapshot = updated.toList()
+        // Unmodifiable even for Java callers (Kotlin's toList() can hand out an ArrayList).
+        val snapshot: List<ClipHistoryEntry> = Collections.unmodifiableList(ArrayList(updated))
         storage.save(ClipHistoryCodec.encode(snapshot))
         entries = snapshot
     }

@@ -1,6 +1,7 @@
 package dev.huju.mdclip
 
 import java.util.Base64
+import java.util.Collections
 
 /** Versioned, line-oriented persistence for clip history. */
 internal object ClipHistoryCodec {
@@ -67,7 +68,7 @@ internal object ClipHistoryCodec {
                 // A damaged record must not make the remaining history unreadable.
             }
         }
-        return result.toList()
+        return Collections.unmodifiableList(result)
     }
 
     private fun decodeLine(line: String): ClipHistoryEntry {
