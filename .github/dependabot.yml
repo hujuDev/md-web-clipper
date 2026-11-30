@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      gradle:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+
+  # The bundled extension is a pinned submodule; bump it deliberately.
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: monthly
