@@ -28,7 +28,7 @@ internal object NotePresenceResolver {
     @JvmStatic
     fun resolve(target: ObsidianNoteTarget?, files: VaultFiles): NotePresence {
         val path = relativePath(target) ?: return NotePresence.UNKNOWN
-        val modified = files.lastModified(target!!.vault(), path) ?: return NotePresence.UNKNOWN
+        val modified = files.lastModified(target!!.vault, path) ?: return NotePresence.UNKNOWN
         return if (modified >= 0) NotePresence.PRESENT else NotePresence.MISSING
     }
 
@@ -54,7 +54,7 @@ internal object NotePresenceResolver {
         var bestModified = Long.MAX_VALUE
         var reachable = false
         for (candidate in candidatePaths(path, MAX_DUPLICATE_CANDIDATES)) {
-            val modified = files.lastModified(target.vault(), candidate) ?: return UNKNOWN
+            val modified = files.lastModified(target.vault, candidate) ?: return UNKNOWN
             reachable = true
             if (modified < 0) {
                 break // duplicates are numbered consecutively
@@ -67,7 +67,7 @@ internal object NotePresenceResolver {
         }
         if (best != null) {
             val actual = ObsidianNoteTarget.forOpenFile(
-                target.vault(),
+                target.vault,
                 withoutMarkdownExtension(best.joinToString("/")),
             )
             if (actual != null) {
@@ -87,7 +87,7 @@ internal object NotePresenceResolver {
      */
     @JvmStatic
     fun relativePath(target: ObsidianNoteTarget?): List<String>? {
-        var file = target?.file() ?: return null
+        var file = target?.file ?: return null
         if (file.startsWith("/")) {
             file = file.substring(1)
         }

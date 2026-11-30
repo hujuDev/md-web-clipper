@@ -28,7 +28,7 @@ internal object ClipHistoryCodec {
                 entry.receivedAt.toString(),
                 nullableLong(entry.sentAt),
                 nullableLong(entry.savedAt),
-                nullableText(entry.target?.handoffKey(), ClipHistoryEntry.MAX_TARGET_UTF8_BYTES),
+                nullableText(entry.target?.handoffKey, ClipHistoryEntry.MAX_TARGET_UTF8_BYTES),
             ).joinToString("\t")
             require(line.length <= MAX_LINE_LENGTH) { "History entry is too large" }
             result.append('\n').append(line)

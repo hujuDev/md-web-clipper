@@ -41,7 +41,7 @@ internal class ClipHistoryEntry(
                 (savedAt == null || (sentAt != null && savedAt >= sentAt)),
         ) { "Invalid history timestamps" }
         if (target != null) {
-            requireBoundedNonBlank(target.handoffKey(), "target", MAX_TARGET_UTF8_BYTES)
+            requireBoundedNonBlank(target.handoffKey, "target", MAX_TARGET_UTF8_BYTES)
         }
         require((sentAt == null) == (target == null)) { "A sent entry must have a target" }
         require(savedAt == null || (sentAt != null && target != null && target.isActualOpenTarget)) {
@@ -104,11 +104,11 @@ internal class ClipHistoryEntry(
     // unavailable because their target has no predictable open URI.
     @get:JvmName("openUri")
     val openUri: String?
-        get() = if (isSent && target != null) target.openUri() else null
+        get() = if (isSent && target != null) target.openUri else null
 
     @get:JvmName("noteLabel")
     val noteLabel: String?
-        get() = target?.noteLabel()
+        get() = target?.noteLabel
 
     companion object {
         // These limits keep the worst-case 100-entry SharedPreferences payload
