@@ -6,10 +6,11 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
-import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.Locale
+import java.util.concurrent.Executors
 import java.util.function.BooleanSupplier
 import java.util.function.Consumer
 import org.mozilla.geckoview.WebResponse
@@ -29,7 +30,10 @@ internal class FileTransferController(
     private val isDestroying: BooleanSupplier,
 ) {
     private var pendingFilePick: Consumer<Array<Uri>?>? = null
-    private var pendingDownload: ByteArray? = null
+
+    /** A finished download in the app cache, waiting for the user to pick where it goes. */
+    private var pendingDownload: File? = null
+    private val io = Executors.newSingleThreadExecutor()
 
     private val singleFilePicker = activity.registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         deliverFilePick(uri?.let { arrayOf(it) })
@@ -66,7 +70,10 @@ internal class FileTransferController(
 
     /**
      * Saves a download to a file the user picks. Pages create these with a
-     * download link to a blob URL.
+     * download link to a blob URL. The body is spooled to a cache file first
+     * (Gecko's stream times out while a picker is open), then copied to the
+     * chosen document; neither step holds the file in memory or runs on the
+     * main thread.
      */
     fun saveDownload(response: WebResponse) {
         var fileName = FileTypes.downloadFileName(header(response, "Content-Disposition"))
@@ -82,49 +89,101 @@ internal class FileTransferController(
             showFailure()
             return
         }
-        Thread({
-            val downloaded = try {
-                body.use { readLimited(it, MAX_DOWNLOAD_BYTES) }
+        io.execute {
+            val spooled = try {
+                spool(body)
             } catch (error: IOException) {
                 Log.w(TAG, "Reading download failed", error)
                 null
             }
             activity.runOnUiThread {
                 if (isDestroying.asBoolean) {
+                    spooled?.delete()
                     return@runOnUiThread
                 }
-                if (downloaded == null) {
+                if (spooled == null) {
                     showFailure()
                     return@runOnUiThread
                 }
-                pendingDownload = downloaded
+                discardPendingDownload()
+                pendingDownload = spooled
                 try {
                     downloadSaver.launch(fileName)
                 } catch (error: ActivityNotFoundException) {
-                    pendingDownload = null
+                    discardPendingDownload()
                     showFailure()
                 }
             }
-        }, "download-reader").start()
+        }
     }
 
     private fun writePendingDownload(target: Uri?) {
-        val bytes = pendingDownload
+        val spooled = pendingDownload
         pendingDownload = null
-        if (target == null || bytes == null) {
+        if (spooled == null) {
             return
         }
+        if (target == null) {
+            spooled.delete()
+            return
+        }
+        io.execute {
+            val saved = try {
+                val out = activity.contentResolver.openOutputStream(target, "wt")
+                    ?: throw IOException("No output stream for $target")
+                out.use { output -> spooled.inputStream().use { it.copyTo(output) } }
+                true
+            } catch (error: IOException) {
+                Log.w(TAG, "Saving download failed", error)
+                false
+            } catch (error: SecurityException) {
+                Log.w(TAG, "Saving download failed", error)
+                false
+            } finally {
+                spooled.delete()
+            }
+            activity.runOnUiThread {
+                if (saved) {
+                    Toast.makeText(activity, R.string.download_saved, Toast.LENGTH_SHORT).show()
+                } else {
+                    showFailure()
+                }
+            }
+        }
+    }
+
+    private fun discardPendingDownload() {
+        pendingDownload?.delete()
+        pendingDownload = null
+    }
+
+    /** Copies the body into a fresh cache file, giving up past [MAX_DOWNLOAD_BYTES]. */
+    private fun spool(body: InputStream): File {
+        val directory = File(activity.cacheDir, DOWNLOAD_CACHE).apply { mkdirs() }
+        // Leftovers from a process that died between spooling and saving.
+        val stale = System.currentTimeMillis() - STALE_AFTER_MS
+        directory.listFiles()?.filter { it.lastModified() < stale }?.forEach { it.delete() }
+        val file = File.createTempFile("download", ".part", directory)
         try {
-            val out = activity.contentResolver.openOutputStream(target, "wt")
-                ?: throw IOException("No output stream for $target")
-            out.use { it.write(bytes) }
-            Toast.makeText(activity, R.string.download_saved, Toast.LENGTH_SHORT).show()
+            body.use { input ->
+                file.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        total += read
+                        if (total > MAX_DOWNLOAD_BYTES) {
+                            throw IOException("Download is larger than $MAX_DOWNLOAD_BYTES bytes")
+                        }
+                        output.write(buffer, 0, read)
+                    }
+                }
+            }
+            return file
         } catch (error: IOException) {
-            Log.w(TAG, "Saving download failed", error)
-            showFailure()
-        } catch (error: SecurityException) {
-            Log.w(TAG, "Saving download failed", error)
-            showFailure()
+            file.delete()
+            throw error
         }
     }
 
@@ -134,25 +193,13 @@ internal class FileTransferController(
 
     private companion object {
         const val TAG = "MarkdownClipper"
+        const val DOWNLOAD_CACHE = "downloads"
+        const val STALE_AFTER_MS = 60 * 60 * 1000L
 
-        /** Largest download the app keeps in memory before asking where to save it. */
-        const val MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024
+        /** Largest download spooled to the cache; guards the disk, not memory. */
+        const val MAX_DOWNLOAD_BYTES = 512L * 1024 * 1024
 
         fun header(response: WebResponse, name: String): String? =
             response.headers.entries.firstOrNull { name.equals(it.key, ignoreCase = true) }?.value
-
-        fun readLimited(input: InputStream, limit: Int): ByteArray {
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(16 * 1024)
-            while (true) {
-                val read = input.read(buffer)
-                if (read == -1) break
-                if (out.size() + read > limit) {
-                    throw IOException("Download is larger than $limit bytes")
-                }
-                out.write(buffer, 0, read)
-            }
-            return out.toByteArray()
-        }
     }
 }
