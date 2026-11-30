@@ -40,7 +40,6 @@ import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.WebExtension;
 
 import org.mozilla.geckoview.WebResponse;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -58,7 +57,6 @@ public final class MainActivity extends ComponentActivity implements
     private static final String EXTENSION_ID = "md-clip@huju.dev";
     private static final String EXTENSION_LOCATION =
             "resource://android/assets/extensions/md-clip/";
-    private static final String OBSIDIAN_PACKAGE = "md.obsidian";
     private static final String STATE_CURRENT_URL = "current_url";
     private static final String STATE_SETTINGS_OPEN = "settings_open";
     private static final String STATE_CURRENT_TITLE = "current_title";
@@ -196,23 +194,15 @@ public final class MainActivity extends ComponentActivity implements
     private boolean canGoBack;
     /** True from page start until page stop; the progress bar shows only then. */
     private boolean pageLoading;
-    /** Save link whose vault name is being checked or questioned in a dialog. */
-    private String vaultCheckUrl;
     private boolean activityStarted;
-    private boolean handoffPending;
-    private String pendingHandoffHistoryEntryId;
-    private String lastHandoffKey;
+    private SaveHandoffController saveHandoff;
     private NotePresenceTracker notePresence;
     private WebPrompts webPrompts;
     private final FileTransferController fileTransfers =
             new FileTransferController(this, () -> this.destroying);
-    private final UnconfirmedClipNotice unconfirmedClipNotice =
-            new UnconfirmedClipNotice();
-    private final Handler unconfirmedHandler = new Handler(Looper.getMainLooper());
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     /** Loaded by the clipper popup to switch back to the page. */
     static final String SHOW_PAGE_URI = "webclipper:show-page";
-    private final Runnable unconfirmedCheck = this::checkUnconfirmedClip;
     private Surface selectedSurface = Surface.WEBSITE;
     private long documentRevision;
     private long refreshGeneration = -1;
@@ -243,6 +233,78 @@ public final class MainActivity extends ComponentActivity implements
         webPrompts = new WebPrompts(this, fileTransfers::pickFiles);
         historyRepository = ClipHistoryRepositories.create(this);
         notePresence = new NotePresenceTracker(this, historyRepository);
+        saveHandoff = new SaveHandoffController(this, historyRepository, notePresence,
+                new SaveHandoffController.Host() {
+                    @Override
+                    public ClipContext activePopupContext() {
+                        return activePopupContext;
+                    }
+
+                    @Override
+                    public ClipContext resolveHandoffContext(ClipContext popupContext) {
+                        return MainActivity.this.resolveHandoffContext(popupContext);
+                    }
+
+                    @Override
+                    public boolean isCurrentClipContext(ClipContext context) {
+                        return MainActivity.this.isCurrentClipContext(context);
+                    }
+
+                    @Override
+                    public void onSaveHandedOff(ClipContext popupContext, boolean isCurrentContext) {
+                        if (isCurrentContext) {
+                            navigation.onSaveHandoff();
+                        }
+                        // Tear down the overlay deterministically in this UI turn. A
+                        // delayed View callback raced the Activity pause and could
+                        // leave a dead full-screen Gecko surface on return.
+                        if (Objects.equals(popupContext, activePopupContext)) {
+                            discardPopup();
+                        }
+                    }
+
+                    @Override
+                    public void onNoteOpened() {
+                        navigation.onExternalActivityLaunched();
+                    }
+
+                    @Override
+                    public void onReturnedFromHandoff() {
+                        discardPopup();
+                    }
+
+                    @Override
+                    public String currentHistoryEntryId() {
+                        return currentHistoryEntryId;
+                    }
+
+                    @Override
+                    public void setStatus(String message, int colorResource) {
+                        MainActivity.this.setStatus(message, colorResource);
+                    }
+
+                    @Override
+                    public void openClipperSettings() {
+                        MainActivity.this.openClipperSettings();
+                    }
+
+                    @Override
+                    public void openHistoryPage(ClipHistoryEntry entry) {
+                        MainActivity.this.openHistoryPage(entry);
+                    }
+
+                    @Override
+                    public void refreshHistory(boolean force) {
+                        if (force || historyPanel.getVisibility() == View.VISIBLE) {
+                            renderHistory();
+                        }
+                    }
+
+                    @Override
+                    public boolean isDestroying() {
+                        return destroying;
+                    }
+                });
         favicons = new FaviconStore(this);
         settingsFileSync = new SettingsFileSync(this, clipperBridge::importSettings,
                 clipperBridge::exportSettings,
@@ -362,33 +424,17 @@ public final class MainActivity extends ComponentActivity implements
         ensurePageSessionReady();
         restorePendingRepaint();
         setPopupSessionActive(isClipSurfaceVisible());
-        if (handoffPending) {
-            handoffPending = false;
-            if (pendingHandoffHistoryEntryId != null
-                    && pendingHandoffHistoryEntryId.equals(currentHistoryEntryId)) {
-                discardPopup();
-                ClipHistoryEntry entry = findHistoryEntry(
-                        pendingHandoffHistoryEntryId
-                );
-                setStatus(
-                        getString(entry != null && entry.isSaved()
-                                ? R.string.status_saved
-                                : R.string.status_sent),
-                        R.color.clipper_success
-                );
-            }
-            pendingHandoffHistoryEntryId = null;
-        }
+        saveHandoff.onResume();
         if (historyPanel.getVisibility() == View.VISIBLE) {
             renderHistory();
         }
-        checkUnconfirmedClip();
+        saveHandoff.checkUnconfirmedClip();
         maybeAutoOpenClipper();
     }
 
     @Override
     protected void onPause() {
-        unconfirmedHandler.removeCallbacks(unconfirmedCheck);
+        saveHandoff.onPause();
         super.onPause();
     }
 
@@ -473,7 +519,7 @@ public final class MainActivity extends ComponentActivity implements
 
             @Override
             public void onOpenNote(ClipHistoryEntry entry) {
-                openHistoryNote(entry);
+                saveHandoff.openNote(entry);
             }
 
             @Override
@@ -1268,7 +1314,7 @@ public final class MainActivity extends ComponentActivity implements
                     return GeckoResult.deny();
                 }
                 if (AppLinks.isObsidianUri(request.uri)) {
-                    handleSaveHandoff(
+                    saveHandoff.handleSaveLink(
                             request.uri,
                             handoffContextForSession(source)
                     );
@@ -1842,7 +1888,7 @@ public final class MainActivity extends ComponentActivity implements
         if (action.kind == HomePage.Action.Kind.OPEN_PAGE) {
             openHistoryPage(entry);
         } else {
-            openHistoryNote(entry);
+            saveHandoff.openNote(entry);
         }
     }
 
@@ -1969,9 +2015,7 @@ public final class MainActivity extends ComponentActivity implements
         discardPopup();
         pendingPopupContext = null;
         activePopupContext = null;
-        lastHandoffKey = null;
-        handoffPending = false;
-        pendingHandoffHistoryEntryId = null;
+        saveHandoff.reset();
         PageLoadRequest.HistoryBinding historyBinding = request.resolveHistory(
                 currentHistoryEntryId,
                 currentPageTitle,
@@ -2077,7 +2121,7 @@ public final class MainActivity extends ComponentActivity implements
         selectedSurface = Surface.CLIP;
         setStatus("Opening clipper…", R.color.clipper_text_muted);
         pendingPopupContext = currentClipContext();
-        lastHandoffKey = null;
+        saveHandoff.forgetLastHandoff();
         navigation.onClipperOpened();
         updateClipButton();
         action.click();
@@ -2437,60 +2481,7 @@ public final class MainActivity extends ComponentActivity implements
         });
     }
 
-    /**
-     * Offers to clip again when Obsidian never confirmed the last save. If the
-     * callback may still be on its way, re-checks once the timeout elapses.
-     */
-    private void checkUnconfirmedClip() {
-        unconfirmedHandler.removeCallbacks(unconfirmedCheck);
-        long now = System.currentTimeMillis();
-        List<ClipHistoryEntry> entries = historyRepository.entries();
-        ClipHistoryEntry entry = unconfirmedClipNotice.takeUnconfirmed(entries, now);
-        if (entry != null) {
-            Log.w(TAG, "Obsidian never confirmed clip " + entry.id()
-                    + " sent at " + entry.sentAt());
-            notePresence.check(entry, presence -> {
-                // Obsidian often never calls back, so only a note that is
-                // absent from the vault is worth interrupting the user for.
-                if (presence == NotePresence.MISSING) {
-                    showUnconfirmedClipDialog(entry);
-                } else {
-                    Log.i(TAG, "Clip " + entry.id() + " has no confirmation; note is "
-                            + presence);
-                    renderHistory();
-                }
-            });
-            return;
-        }
-        for (ClipHistoryEntry candidate : entries) {
-            if (candidate.isSent()) {
-                long wait = UnconfirmedClipNotice.millisUntilTimeout(candidate, now);
-                if (wait >= 0) {
-                    unconfirmedHandler.postDelayed(unconfirmedCheck, wait + 100);
-                }
-                break;
-            }
-        }
-    }
 
-    private void showUnconfirmedClipDialog(ClipHistoryEntry entry) {
-        if (isFinishing() || isDestroyed()) {
-            return;
-        }
-        String label = entry.title() != null ? entry.title() : entry.resolvedUrl();
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.unconfirmed_title)
-                .setMessage(getString(R.string.unconfirmed_message, label))
-                .setPositiveButton(
-                        R.string.unconfirmed_clip_again,
-                        (dialog, which) -> openHistoryPage(entry)
-                )
-                .setNegativeButton(R.string.unconfirmed_dismiss, null)
-                .show();
-        if (historyPanel.getVisibility() == View.VISIBLE) {
-            renderHistory();
-        }
-    }
 
     private void openHistoryPage(ClipHistoryEntry entry) {
         PageLoadRequest request = PageLoadRequest.reopenHistory(entry);
@@ -2501,29 +2492,6 @@ public final class MainActivity extends ComponentActivity implements
         loadPage(request);
     }
 
-    private void openHistoryNote(ClipHistoryEntry entry) {
-        String openUri = entry.openUri();
-        if (openUri == null || openUri.isBlank()) {
-            return;
-        }
-        try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(openUri));
-            intent.setPackage(OBSIDIAN_PACKAGE);
-            startActivity(intent);
-            navigation.onExternalActivityLaunched();
-            setStatus(
-                    getString(R.string.status_note_opened),
-                    R.color.clipper_success
-            );
-        } catch (ActivityNotFoundException | SecurityException error) {
-            setStatus("Obsidian is not installed", R.color.clipper_error);
-            Toast.makeText(
-                    this,
-                    "No app is registered for obsidian: URLs.",
-                    Toast.LENGTH_LONG
-            ).show();
-        }
-    }
 
     @Override
     public GeckoResult<GeckoSession> onNewTab(
@@ -2587,7 +2555,7 @@ public final class MainActivity extends ComponentActivity implements
     ) {
         if (details.url != null && AppLinks.isObsidianUri(details.url)) {
             ClipContext handoffContext = handoffContextForSession(session);
-            handleSaveHandoff(details.url, handoffContext);
+            saveHandoff.handleSaveLink(details.url, handoffContext);
             return GeckoResult.deny();
         }
         return GeckoResult.allow();
@@ -2611,149 +2579,8 @@ public final class MainActivity extends ComponentActivity implements
         return GeckoResult.deny();
     }
 
-    private void handleSaveHandoff(String url, ClipContext suppliedContext) {
-        runOnUiThread(() -> {
-            if (handoffPending || url.equals(vaultCheckUrl)) {
-                Log.d(TAG, "Ignoring duplicate Obsidian handoff callback");
-                return;
-            }
-            ClipContext popupContext = suppliedContext != null
-                    ? suppliedContext
-                    : activePopupContext;
-            ObsidianNoteTarget target = ObsidianNoteTarget.parseSaveUri(url);
-            String vault = target != null ? target.vault() : null;
-            if (vault == null || AppSettings.vaultFolderUri(this) == null) {
-                launchSaveHandoff(url, popupContext);
-                return;
-            }
-            // Obsidian opens without saving anything when the named vault
-            // doesn't exist, so catch a vault name that doesn't match.
-            vaultCheckUrl = url;
-            notePresence.vaultNames(known -> {
-                if (destroying) {
-                    vaultCheckUrl = null;
-                    return;
-                }
-                List<String> alternatives =
-                        VaultNames.missingVaultAlternatives(vault, known);
-                if (alternatives == null) {
-                    vaultCheckUrl = null;
-                    launchSaveHandoff(url, popupContext);
-                } else {
-                    Log.w(TAG, "Clip vault \"" + vault + "\" not among " + alternatives);
-                    showVaultMissingDialog(vault, alternatives, () ->
-                            launchSaveHandoff(url, popupContext));
-                }
-            });
-        });
-    }
 
-    private void showVaultMissingDialog(
-            String vault,
-            List<String> existing,
-            Runnable sendAnyway
-    ) {
-        if (isFinishing() || isDestroyed()) {
-            vaultCheckUrl = null;
-            return;
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(getString(R.string.vault_missing_title, vault))
-                .setMessage(getString(
-                        R.string.vault_missing_message,
-                        vault,
-                        String.join(", ", existing)
-                ))
-                .setPositiveButton(
-                        R.string.vault_missing_open_settings,
-                        (dialog, which) -> openClipperSettings()
-                )
-                .setNeutralButton(
-                        R.string.vault_missing_send_anyway,
-                        (dialog, which) -> sendAnyway.run()
-                )
-                .setNegativeButton(android.R.string.cancel, null)
-                .setOnDismissListener(dialog -> vaultCheckUrl = null)
-                .show();
-        setStatus(getString(R.string.status_vault_missing), R.color.clipper_error);
-    }
 
-    /** Opens Obsidian with the save link and records the attempt in history. */
-    private void launchSaveHandoff(String url, ClipContext popupContext) {
-        if (handoffPending) {
-            Log.d(TAG, "Ignoring duplicate Obsidian handoff callback");
-            return;
-        }
-        ClipContext context = resolveHandoffContext(popupContext);
-        if (context == null) {
-            Log.w(TAG, "Ignoring stale or uncorrelated Obsidian handoff");
-            return;
-        }
-        String historyEntryId = context.historyEntryId;
-        ObsidianNoteTarget target = ObsidianNoteTarget.parseSaveUri(url);
-        String handoffKey = (historyEntryId != null
-                ? historyEntryId
-                : "untracked-" + context.navigationGeneration)
-                + "|"
-                + (target != null
-                ? target.handoffKey()
-                : Integer.toHexString(url.hashCode()));
-        if (handoffKey.equals(lastHandoffKey)) {
-            Log.d(TAG, "Ignoring duplicate Obsidian handoff callback");
-            return;
-        }
-
-        boolean trackSave = historyEntryId != null
-                && target != null
-                && target.handoffKey().getBytes(StandardCharsets.UTF_8).length
-                <= ClipHistoryEntry.MAX_TARGET_UTF8_BYTES;
-        String launchUrl = trackSave
-                ? ClipCallbackContract.addSuccessCallback(url, historyEntryId)
-                : url;
-        handoffPending = true;
-        pendingHandoffHistoryEntryId = historyEntryId;
-        lastHandoffKey = handoffKey;
-        try {
-            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(launchUrl));
-            intent.setPackage(OBSIDIAN_PACKAGE);
-            startActivity(intent);
-            if (trackSave) {
-                try {
-                    historyRepository.markSent(historyEntryId, target);
-                } catch (RuntimeException error) {
-                    Log.e(TAG, "Could not persist Obsidian handoff", error);
-                }
-            }
-            boolean isCurrentContext = isCurrentClipContext(context);
-            if (isCurrentContext) {
-                navigation.onSaveHandoff();
-            }
-            // Tear down the overlay deterministically in this UI turn. The
-            // previous delayed View callback raced the Activity pause and
-            // could leave a dead full-screen Gecko surface on return.
-            if (Objects.equals(popupContext, activePopupContext)) {
-                discardPopup();
-            }
-            if (isCurrentContext) {
-                setStatus(
-                        getString(R.string.status_sent),
-                        R.color.clipper_success
-                );
-            }
-        } catch (ActivityNotFoundException | SecurityException error) {
-            handoffPending = false;
-            pendingHandoffHistoryEntryId = null;
-            lastHandoffKey = null;
-            if (isCurrentClipContext(context)) {
-                setStatus("Obsidian is not installed", R.color.clipper_error);
-                Toast.makeText(
-                        this,
-                        "No app is registered for obsidian: URLs.",
-                        Toast.LENGTH_LONG
-                ).show();
-            }
-        }
-    }
 
     private void updateHistoryPage(
             ClipContext context,
