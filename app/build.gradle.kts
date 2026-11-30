@@ -14,6 +14,32 @@ android {
         versionName = "0.12.0"
     }
 
+    signingConfigs {
+        // Release signing comes from the environment (CI secrets or a local
+        // shell). Without it the release APK is built unsigned.
+        val storeFile = System.getenv("MDCLIP_KEYSTORE_FILE")
+        if (!storeFile.isNullOrBlank()) {
+            create("release") {
+                this.storeFile = file(storeFile)
+                storePassword = System.getenv("MDCLIP_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MDCLIP_KEY_ALIAS")
+                keyPassword = System.getenv("MDCLIP_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
