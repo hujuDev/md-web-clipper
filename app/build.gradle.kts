@@ -87,6 +87,8 @@ dependencies {
     implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.geckoview)
     testImplementation(libs.junit)
+    // Android's org.json is a stub in local unit tests; use the real one.
+    testImplementation(libs.json)
 }
 
 val bundledExtension = layout.projectDirectory.dir(

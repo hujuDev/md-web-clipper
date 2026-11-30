@@ -98,12 +98,46 @@ public final class MainActivity extends ComponentActivity implements
     private Button readerChip;
     private Button highlightChip;
     /** Native port to the clipper's background script (extension/android-bridge.ts). */
-    private WebExtension.Port clipperPort;
+    private final ClipperBridge clipperBridge = new ClipperBridge(new ClipperBridge.Listener() {
+        @Override
+        public void onClipperConnected() {
+            settingsFileSync.check();
+            if (navigation != null
+                    && pendingAutoReaderGeneration == navigation.currentGeneration()) {
+                maybeOpenInReader(pendingAutoReaderGeneration);
+            }
+            clipperBridge.requestState();
+            updatePageTools();
+        }
+
+        @Override
+        public void onClipperDisconnected() {
+            settingsFileSync.onClipperDisconnected();
+            updatePageTools();
+        }
+
+        @Override
+        public void onClipperEvent(ClipperEvent event) {
+            if (event instanceof ClipperEvent.SettingsExport) {
+                settingsFileSync.onExport(((ClipperEvent.SettingsExport) event).getJson());
+            } else if (event instanceof ClipperEvent.SettingsImported) {
+                ClipperEvent.SettingsImported imported = (ClipperEvent.SettingsImported) event;
+                settingsFileSync.onImported(imported.getOk(), imported.getError());
+            } else if (event instanceof ClipperEvent.Favicon) {
+                ClipperEvent.Favicon favicon = (ClipperEvent.Favicon) event;
+                favicons.fetch(favicon.getHost(), favicon.getIconUrl(), MainActivity.this::onFaviconSaved);
+            } else if (event instanceof ClipperEvent.State) {
+                ClipperEvent.State state = (ClipperEvent.State) event;
+                readerActive = state.getReader();
+                highlighterActive = state.getHighlighter();
+                updatePageTools();
+            }
+        }
+    });
     private boolean readerActive;
     private boolean highlighterActive;
     /** Generation the "open in reading view" setting already switched, else -1. */
     private long autoReaderGeneration = -1;
-    private static final String NATIVE_APP = "webclipper";
     private FaviconStore favicons;
     private SettingsFileSync settingsFileSync;
     /** The followed file while a new one is being written; released once that worked. */
@@ -209,8 +243,8 @@ public final class MainActivity extends ComponentActivity implements
         historyRepository = ClipHistoryRepositories.create(this);
         notePresence = new NotePresenceTracker(this, historyRepository);
         favicons = new FaviconStore(this);
-        settingsFileSync = new SettingsFileSync(this, this::sendSettingsToClipper,
-                this::requestSettingsExport,
+        settingsFileSync = new SettingsFileSync(this, clipperBridge::importSettings,
+                clipperBridge::exportSettings,
                 new SettingsFileSync.Listener() {
                     @Override
                     public void onSettingsApplied(String fileName) {
@@ -560,11 +594,11 @@ public final class MainActivity extends ComponentActivity implements
         pageToolsRow.setPadding(dp(10), dp(6), dp(10), dp(6));
         pageToolsRow.setBackgroundColor(getColor(R.color.clipper_surface));
         readerChip = toolChip(R.drawable.ic_reader, R.string.tool_reader);
-        readerChip.setOnClickListener(view -> sendPageTool("toggleReader"));
+        readerChip.setOnClickListener(view -> sendPageTool(clipperBridge::toggleReader));
         pageToolsRow.addView(readerChip, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
         highlightChip = toolChip(R.drawable.ic_highlight, R.string.tool_highlight);
-        highlightChip.setOnClickListener(view -> sendPageTool("toggleHighlighter"));
+        highlightChip.setOnClickListener(view -> sendPageTool(clipperBridge::toggleHighlighter));
         LinearLayout.LayoutParams highlightParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, dp(36));
         highlightParams.setMarginStart(dp(8));
@@ -759,7 +793,7 @@ public final class MainActivity extends ComponentActivity implements
         if (pageMenuButton != null) {
             pageMenuButton.setVisibility(onWebPage && !editing ? View.VISIBLE : View.GONE);
         }
-        boolean toolsReady = clipperPort != null && pageSession != null && pageSession.isOpen();
+        boolean toolsReady = clipperBridge.isConnected() && pageSession != null && pageSession.isOpen();
         styleToolChip(readerChip, readerActive, toolsReady,
                 R.string.tool_reader_on, R.string.tool_reader_off);
         styleToolChip(highlightChip, highlighterActive, toolsReady,
@@ -843,15 +877,11 @@ public final class MainActivity extends ComponentActivity implements
     }
 
     /** Reader and Highlight act on the page, so they also bring it back into view. */
-    private void sendPageTool(String action) {
+    private void sendPageTool(Runnable command) {
         if (selectedSurface != Surface.WEBSITE) {
             selectWebsiteSurface();
         }
-        postToClipper(action, null);
-    }
-
-    private void requestPageToolsState() {
-        postToClipper("getState", null);
+        command.run();
     }
 
     /**
@@ -871,7 +901,7 @@ public final class MainActivity extends ComponentActivity implements
                 || !isWebUrl(loadingDocumentUrl)) {
             return;
         }
-        if (clipperPort == null) {
+        if (!clipperBridge.isConnected()) {
             // The clipper isn't connected yet (app just started): ask again
             // once it is, if this page is still the current one.
             pendingAutoReaderGeneration = generation;
@@ -881,7 +911,7 @@ public final class MainActivity extends ComponentActivity implements
         // not switch it straight back on.
         autoReaderGeneration = generation;
         pendingAutoReaderGeneration = -1;
-        postToClipper("setReader", Boolean.TRUE);
+        clipperBridge.setReader(true);
     }
 
     /** Stores the site's icon for history, once per host every couple of weeks. */
@@ -894,10 +924,10 @@ public final class MainActivity extends ComponentActivity implements
         if (!favicons.needsFetch(host)) {
             return;
         }
-        if (clipperPort != null) {
+        if (clipperBridge.isConnected()) {
             // The clipper reads the page's own icon link; the reply arrives
-            // as a "favicon" message.
-            postToClipper("getFavicon", null, host);
+            // as a favicon event.
+            clipperBridge.requestFavicon(host);
         } else {
             favicons.fetch(host, null, this::onFaviconSaved);
         }
@@ -918,94 +948,6 @@ public final class MainActivity extends ComponentActivity implements
             renderHistory();
         }
     }
-
-    private void postToClipper(String action, Boolean enabled) {
-        postToClipper(action, enabled, null);
-    }
-
-    private void postToClipper(String action, Boolean enabled, String host) {
-        if (clipperPort == null) {
-            return;
-        }
-        try {
-            org.json.JSONObject message = new org.json.JSONObject();
-            message.put("action", action);
-            if (enabled != null) {
-                message.put("enabled", enabled.booleanValue());
-            }
-            if (host != null) {
-                message.put("host", host);
-            }
-            clipperPort.postMessage(message);
-        } catch (org.json.JSONException | RuntimeException error) {
-            Log.w(TAG, "Could not message the clipper", error);
-        }
-    }
-
-    private final WebExtension.PortDelegate clipperPortDelegate = new WebExtension.PortDelegate() {
-        @Override
-        public void onPortMessage(Object message, WebExtension.Port port) {
-            if (!(message instanceof org.json.JSONObject)) {
-                return;
-            }
-            org.json.JSONObject state = (org.json.JSONObject) message;
-            if ("settingsExport".equals(state.optString("type"))) {
-                String json = state.isNull("json") ? null : state.optString("json", null);
-                runOnUiThread(() -> settingsFileSync.onExport(json));
-                return;
-            }
-            if ("settingsImported".equals(state.optString("type"))) {
-                boolean ok = state.optBoolean("ok");
-                String error = state.optString("error", null);
-                runOnUiThread(() -> settingsFileSync.onImported(ok, error));
-                return;
-            }
-            if ("favicon".equals(state.optString("type"))) {
-                String host = state.optString("host", null);
-                String iconUrl = state.isNull("iconUrl") ? null : state.optString("iconUrl", null);
-                runOnUiThread(() -> favicons.fetch(host, iconUrl, MainActivity.this::onFaviconSaved));
-                return;
-            }
-            if (!"state".equals(state.optString("type"))) {
-                return;
-            }
-            runOnUiThread(() -> {
-                readerActive = state.optBoolean("reader");
-                highlighterActive = state.optBoolean("highlighter");
-                updatePageTools();
-            });
-        }
-
-        @Override
-        public void onDisconnect(WebExtension.Port port) {
-            Log.d(TAG, "Clipper port disconnected");
-            runOnUiThread(() -> {
-                if (clipperPort == port) {
-                    clipperPort = null;
-                    settingsFileSync.onClipperDisconnected();
-                    updatePageTools();
-                }
-            });
-        }
-    };
-
-    private final WebExtension.MessageDelegate clipperMessages = new WebExtension.MessageDelegate() {
-        @Override
-        public void onConnect(WebExtension.Port port) {
-            Log.d(TAG, "Clipper port connected");
-            runOnUiThread(() -> {
-                clipperPort = port;
-                port.setDelegate(clipperPortDelegate);
-                settingsFileSync.check();
-                if (navigation != null
-                        && pendingAutoReaderGeneration == navigation.currentGeneration()) {
-                    maybeOpenInReader(pendingAutoReaderGeneration);
-                }
-                requestPageToolsState();
-                updatePageTools();
-            });
-        }
-    };
 
     /**
      * The main button: a filled "Clip" pill on the page (grey until the page
@@ -1466,7 +1408,7 @@ public final class MainActivity extends ComponentActivity implements
                     navigation.onPageLoaded(generation, success);
                     finishPageRefresh(generation);
                     if (success) {
-                        requestPageToolsState();
+                        clipperBridge.requestState();
                         maybeFetchFavicon();
                         maybeOpenInReader(generation);
                         // Some WebExtensions expose only a default browser
@@ -1731,7 +1673,7 @@ public final class MainActivity extends ComponentActivity implements
                             clipperExtension = extension;
                             extension.setActionDelegate(this);
                             extension.setTabDelegate(this);
-                            extension.setMessageDelegate(clipperMessages, NATIVE_APP);
+                            extension.setMessageDelegate(clipperBridge.getMessageDelegate(), ClipperBridge.NATIVE_APP);
                             if (pageSession != null && pageSession.isOpen()) {
                                 registerSessionDelegates(pageSession);
                             }
@@ -2100,7 +2042,7 @@ public final class MainActivity extends ComponentActivity implements
         selectedSurface = Surface.WEBSITE;
         setPopupSessionActive(false);
         updateClipButton();
-        requestPageToolsState();
+        clipperBridge.requestState();
     }
 
     private void openClipper() {
@@ -2492,31 +2434,6 @@ public final class MainActivity extends ComponentActivity implements
                 historyPanel.render(historyRepository.entries());
             }
         });
-    }
-
-    /** Hands a settings export to the clipper; false if it isn't connected. */
-    private boolean sendSettingsToClipper(String json) {
-        if (clipperPort == null) {
-            return false;
-        }
-        try {
-            org.json.JSONObject message = new org.json.JSONObject();
-            message.put("action", "importSettings");
-            message.put("json", json);
-            clipperPort.postMessage(message);
-            return true;
-        } catch (org.json.JSONException | RuntimeException error) {
-            Log.w(TAG, "Could not send settings to the clipper", error);
-            return false;
-        }
-    }
-
-    private boolean requestSettingsExport() {
-        if (clipperPort == null) {
-            return false;
-        }
-        postToClipper("exportSettings", null);
-        return true;
     }
 
     /**
@@ -3074,16 +2991,9 @@ public final class MainActivity extends ComponentActivity implements
         if (clipperExtension != null) {
             clipperExtension.setActionDelegate(null);
             clipperExtension.setTabDelegate(null);
-            clipperExtension.setMessageDelegate(null, NATIVE_APP);
+            clipperExtension.setMessageDelegate(null, ClipperBridge.NATIVE_APP);
         }
-        // The clipper's port outlives this activity (the runtime is app-wide).
-        // Close it so the bridge reconnects and the next activity (after a
-        // theme change, for example) gets its own port.
-        if (clipperPort != null) {
-            clipperPort.setDelegate(null);
-            clipperPort.disconnect();
-            clipperPort = null;
-        }
+        clipperBridge.close();
         discardPopup();
         if (pageView != null) {
             pageView.releaseSession();
