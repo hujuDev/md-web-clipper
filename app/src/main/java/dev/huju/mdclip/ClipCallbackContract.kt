@@ -15,7 +15,7 @@ internal object ClipCallbackContract {
     }
 
     @JvmStatic
-    fun addSuccessCallback(obsidianSaveUri: String?, historyEntryId: String?): String? =
+    fun addSuccessCallback(obsidianSaveUri: String?, historyEntryId: String?): String =
         ObsidianNoteTarget.appendXSuccessCallback(
             obsidianSaveUri,
             successCallbackUri(historyEntryId),
