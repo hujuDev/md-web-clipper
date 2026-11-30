@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Problems with the Web Clipper extension itself
+    url: https://github.com/obsidianmd/obsidian-clipper/issues
+    about: Templates, extraction and the clipper's own UI come from the upstream extension.
