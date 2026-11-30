@@ -1,10 +1,15 @@
-# Integration findings
+# Engineering notes
+
+How the app came together: the original feasibility question, and the
+root causes behind the less obvious design decisions.
+
+## Integration findings
 
 Question: can a native Android share target run the Firefox Obsidian Web
 Clipper inside GeckoView, open its real browser-action popup, and hand the
 result to Obsidian?
 
-## Intended proof
+### Intended proof
 
 - `WebExtensionController.ensureBuiltIn` accepts the generated Firefox bundle.
 - The content script sees the page loaded from the shared URL.
@@ -14,7 +19,7 @@ result to Obsidian?
   session tab/navigation delegates.
 - Android successfully launches the installed Obsidian app.
 
-## Verdict
+### Verdict
 
 The Android app and bundled extension compile successfully. Both ABI APKs:
 
@@ -40,9 +45,8 @@ An earlier build was verified on an API 36.1 x86_64 emulator for:
 
 The lifecycle/title fixes pass deterministic local regressions, lint, and both
 ABI builds. Their session recovery and history flow were subsequently exercised
-on a physical Samsung device with Obsidian. No Android target is attached to
-this build host, so each new interaction change still needs the documented
-physical-device check.
+on physical devices with Obsidian; interaction changes are still checked on a
+device with `scripts/smoke-adb.sh`.
 
 ## Native history design
 
