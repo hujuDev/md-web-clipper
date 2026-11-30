@@ -5,6 +5,7 @@ import android.app.Application
 import android.os.Build
 import android.os.Process
 import android.util.Log
+import dev.huju.mdclip.settings.AppSettings
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 

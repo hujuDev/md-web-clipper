@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
+import dev.huju.mdclip.obsidian.ClipCallbackContract
+import dev.huju.mdclip.obsidian.ObsidianNoteTarget
 
 /** Receives Obsidian's x-success response without pulling the user out of Obsidian. */
 class ClipSavedCallbackActivity : Activity() {
