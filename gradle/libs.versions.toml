@@ -1,0 +1,15 @@
+[versions]
+agp = "9.2.0"
+androidx-activity = "1.13.0"
+androidx-swiperefreshlayout = "1.2.0"
+geckoview = "153.0.20260715202819"
+junit = "4.13.2"
+
+[libraries]
+androidx-activity = { module = "androidx.activity:activity", version.ref = "androidx-activity" }
+androidx-swiperefreshlayout = { module = "androidx.swiperefreshlayout:swiperefreshlayout", version.ref = "androidx-swiperefreshlayout" }
+geckoview = { module = "org.mozilla.geckoview:geckoview", version.ref = "geckoview" }
+junit = { module = "junit:junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

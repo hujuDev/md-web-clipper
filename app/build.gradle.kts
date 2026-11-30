@@ -1,5 +1,5 @@
 plugins {
-    id("com.android.application")
+    alias(libs.plugins.android.application)
 }
 
 android {
@@ -12,7 +12,6 @@ android {
         targetSdk = 36
         versionCode = 21
         versionName = "0.12.0"
-
     }
 
     compileOptions {
@@ -53,10 +52,10 @@ android {
 }
 
 dependencies {
-    implementation("androidx.activity:activity:1.13.0")
-    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.2.0")
-    implementation("org.mozilla.geckoview:geckoview:153.0.20260715202819")
-    testImplementation("junit:junit:4.13.2")
+    implementation(libs.androidx.activity)
+    implementation(libs.androidx.swiperefreshlayout)
+    implementation(libs.geckoview)
+    testImplementation(libs.junit)
 }
 
 val bundledExtension = layout.projectDirectory.dir(
