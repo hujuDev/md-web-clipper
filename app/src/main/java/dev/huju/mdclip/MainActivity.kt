@@ -27,6 +27,7 @@ import dev.huju.mdclip.browser.HomePage
 import dev.huju.mdclip.browser.HomeScreen
 import dev.huju.mdclip.browser.PageLoadRequest
 import dev.huju.mdclip.browser.PageMenu
+import dev.huju.mdclip.browser.PageState
 import dev.huju.mdclip.browser.ShareUrlExtractor
 import dev.huju.mdclip.browser.TypedUrl
 import dev.huju.mdclip.browser.WebPrompts
@@ -165,7 +166,7 @@ class MainActivity :
     private lateinit var notePresence: NotePresenceTracker
     private lateinit var saveHandoff: SaveHandoffController
     private lateinit var webPrompts: WebPrompts
-    private var currentHistoryEntryId: String? = null
+    private lateinit var page: PageState
 
     /** Generation of the latest load the user typed or pasted, else -1. */
     private var typedLoadGeneration = -1L
@@ -179,7 +180,6 @@ class MainActivity :
      * failed stop for it; neither is a page load.
      */
     private var interceptedLoadGeneration = -1L
-    private var currentPageTitle: String? = null
     private var pendingPopupContext: ClipContext? = null
     private var activePopupContext: ClipContext? = null
     private val sessionClipContexts: MutableMap<GeckoSession, ClipContext> =
@@ -191,7 +191,6 @@ class MainActivity :
     private var activityStarted = false
     private val uiHandler = Handler(Looper.getMainLooper())
     private var selectedSurface = Surface.WEBSITE
-    private var documentRevision = 0L
     private var refreshGeneration = -1L
     private var destroying = false
 
@@ -234,12 +233,7 @@ class MainActivity :
             SettingsSyncListener(),
             container.serialLane(),
         )
-        if (savedInstanceState != null) {
-            currentHistoryEntryId = savedInstanceState.getString(STATE_HISTORY_ENTRY_ID)
-            currentPageTitle = savedInstanceState.getString(STATE_CURRENT_TITLE)
-        }
-
-        buildUi()
+        // The scheduler only reaches the page view once a page loads, after buildUi().
         navigation = ClipNavigationCoordinator(
             object : ClipNavigationCoordinator.Scheduler {
                 override fun postDelayed(runnable: Runnable, delayMillis: Long) {
@@ -253,6 +247,13 @@ class MainActivity :
             AUTO_CLIP_SETTLE_MILLIS,
             REPAINT_RECOVERY_MILLIS,
         )
+        page = PageState(navigation, historyRepository)
+        if (savedInstanceState != null) {
+            page.currentHistoryEntryId = savedInstanceState.getString(STATE_HISTORY_ENTRY_ID)
+            page.currentPageTitle = savedInstanceState.getString(STATE_CURRENT_TITLE)
+        }
+
+        buildUi()
 
         installBundledExtension()
         val restoredUrl = savedInstanceState?.getString(STATE_CURRENT_URL)
@@ -277,8 +278,8 @@ class MainActivity :
         if (::navigation.isInitialized) {
             navigation.currentUrl()?.takeIf { it.isNotBlank() }?.let { outState.putString(STATE_CURRENT_URL, it) }
         }
-        currentHistoryEntryId?.let { outState.putString(STATE_HISTORY_ENTRY_ID, it) }
-        currentPageTitle?.takeIf { it.isNotBlank() }?.let { outState.putString(STATE_CURRENT_TITLE, it) }
+        page.currentHistoryEntryId?.let { outState.putString(STATE_HISTORY_ENTRY_ID, it) }
+        page.currentPageTitle?.takeIf { it.isNotBlank() }?.let { outState.putString(STATE_CURRENT_TITLE, it) }
         if (::settingsPanel.isInitialized && settingsPanel.isVisible) {
             outState.putBoolean(STATE_SETTINGS_OPEN, true)
         }
@@ -575,11 +576,11 @@ class MainActivity :
                 return
             }
             val context = contextForSession(session)
-            if (!isCurrentDocumentContext(context)) {
+            if (!page.isCurrentDocumentContext(context)) {
                 return
             }
-            currentPageTitle = title?.trim()
-            updateHistoryPage(context, navigation.currentUrl(), currentPageTitle)
+            page.currentPageTitle = title?.trim()
+            page.updateHistoryPage(context, navigation.currentUrl(), page.currentPageTitle)
         }
 
         override fun onPaintStatusReset(session: GeckoSession) {
@@ -638,8 +639,8 @@ class MainActivity :
                 }
                 setAddressText(url)
                 navigation.updateCurrentUrl(generation, url)
-                sessionClipContexts[session] = ClipContext(currentHistoryEntryId, generation, url, documentRevision)
-                updateHistoryPage(contextForSession(session), url, currentPageTitle)
+                sessionClipContexts[session] = page.contextFor(generation, url)
+                page.updateHistoryPage(contextForSession(session), url, page.currentPageTitle)
             }
         }
 
@@ -676,8 +677,7 @@ class MainActivity :
             }
             interceptedLoadGeneration = -1
             loadingDocumentUrl = url
-            documentRevision++
-            currentPageTitle = null
+            page.startDocument()
             if (popupSession != null || pendingPopupContext != null || selectedSurface == Surface.CLIP) {
                 discardPopup()
             }
@@ -685,12 +685,8 @@ class MainActivity :
             if (AppLinks.isWebUrl(url)) {
                 navigation.updateCurrentUrl(generation, url)
             }
-            sessionClipContexts[session] = ClipContext(
-                currentHistoryEntryId,
-                generation,
-                if (AppLinks.isWebUrl(url)) url else navigation.currentUrl(),
-                documentRevision,
-            )
+            sessionClipContexts[session] =
+                page.contextFor(generation, if (AppLinks.isWebUrl(url)) url else navigation.currentUrl())
             pageAction = null
             setPageProgress(5, true)
             showBrowserState(R.string.state_loading_title, R.string.state_loading_message, true, false)
@@ -895,7 +891,7 @@ class MainActivity :
         canGoBack = false
         val session = replacePageSession(
             generation,
-            ClipContext(currentHistoryEntryId, generation, url, documentRevision),
+            page.contextFor(generation, url),
         )
         showBrowserState(R.string.state_restoring_title, R.string.state_restoring_message, true, false)
         setStatus(getString(R.string.status_restoring))
@@ -987,8 +983,8 @@ class MainActivity :
     }
 
     private fun showStartPage() {
-        currentHistoryEntryId = null
-        currentPageTitle = null
+        page.currentHistoryEntryId = null
+        page.currentPageTitle = null
         setAddressText("")
         loadPage(PageLoadRequest.preserve(homeScreen.dataUrl(), false))
     }
@@ -1010,8 +1006,8 @@ class MainActivity :
         when (action.kind) {
             HomePage.Action.Kind.HISTORY -> showHistory()
             HomePage.Action.Kind.PASTE -> pasteLinkFromClipboard()
-            HomePage.Action.Kind.OPEN_PAGE -> findHistoryEntry(action.entryId)?.let { openHistoryPage(it) }
-            HomePage.Action.Kind.OPEN_NOTE -> findHistoryEntry(action.entryId)?.let { saveHandoff.openNote(it) }
+            HomePage.Action.Kind.OPEN_PAGE -> page.findHistoryEntry(action.entryId)?.let { openHistoryPage(it) }
+            HomePage.Action.Kind.OPEN_NOTE -> page.findHistoryEntry(action.entryId)?.let { saveHandoff.openNote(it) }
         }
     }
 
@@ -1077,7 +1073,7 @@ class MainActivity :
         val currentUrl = navigation.currentUrl()
         val shown = currentUrl?.let { it.toUri().host } ?: currentUrl
         if (typedLoadGeneration == generation) {
-            currentHistoryEntryId?.let { historyRepository.delete(it) }
+            page.currentHistoryEntryId?.let { historyRepository.delete(it) }
             Toast.makeText(this, getString(R.string.no_site_toast, shown), Toast.LENGTH_LONG).show()
             showStartPage()
             return
@@ -1117,12 +1113,12 @@ class MainActivity :
         activePopupContext = null
         saveHandoff.reset()
         val historyBinding = request.resolveHistory(
-            currentHistoryEntryId,
-            currentPageTitle,
+            page.currentHistoryEntryId,
+            page.currentPageTitle,
             AppLinks.isWebUrl(url),
-        ) { origin, receiptUrl -> recordHistoryReceipt(origin, receiptUrl) }
-        currentHistoryEntryId = historyBinding.entryId
-        currentPageTitle = historyBinding.title
+        ) { origin, receiptUrl -> page.recordReceipt(origin, receiptUrl) }
+        page.currentHistoryEntryId = historyBinding.entryId
+        page.currentPageTitle = historyBinding.title
         val generation = navigation.beginNavigation(
             url,
             request.autoClipRequested && AppSettings.autoOpenClipper(this),
@@ -1135,7 +1131,7 @@ class MainActivity :
         setStatus(getString(R.string.status_loading))
         val session = replacePageSession(
             generation,
-            ClipContext(currentHistoryEntryId, generation, url, documentRevision),
+            page.contextFor(generation, url),
         )
         session.loadUri(url)
         updateClipButton()
@@ -1211,7 +1207,7 @@ class MainActivity :
         }
         selectedSurface = Surface.CLIP
         setStatus("Opening clipper…")
-        pendingPopupContext = currentClipContext()
+        pendingPopupContext = page.currentClipContext()
         saveHandoff.forgetLastHandoff()
         navigation.onClipperOpened()
         updateClipButton()
@@ -1219,9 +1215,9 @@ class MainActivity :
     }
 
     private fun resolvedAction(): WebExtension.Action? {
-        val page = pageAction
+        val forPage = pageAction
         val default = defaultAction
-        return if (page != null && default != null) page.withDefault(default) else page ?: default
+        return if (forPage != null && default != null) forPage.withDefault(default) else forPage ?: default
     }
 
     /** Updates the page progress bar and hides it once loading has finished. */
@@ -1281,7 +1277,7 @@ class MainActivity :
         return session.isOpen &&
             ::chrome.isInitialized &&
             chrome.popupView.session === session &&
-            isCurrentClipContext(activePopupContext)
+            page.isCurrentClipContext(activePopupContext)
     }
 
     private fun isClipSurfaceVisible(): Boolean =
@@ -1413,7 +1409,7 @@ class MainActivity :
     }
 
     override fun onNewTab(source: WebExtension, details: WebExtension.CreateTabDetails): GeckoResult<GeckoSession>? {
-        val clipContext = activePopupContext ?: currentClipContext()
+        val clipContext = activePopupContext ?: page.currentClipContext()
         return GeckoResult.fromValue(createPendingPopupSession(clipContext))
     }
 
@@ -1437,7 +1433,7 @@ class MainActivity :
             return
         }
         hideSettings()
-        val session = createDetachedSession(currentClipContext())
+        val session = createDetachedSession(page.currentClipContext())
         showSessionInPopup(session)
         if (fromAppSettings) {
             auxiliaryReturnsToSettings = true
@@ -1530,7 +1526,7 @@ class MainActivity :
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.history_clear_confirm) { _, _ ->
                 historyRepository.clear()
-                currentHistoryEntryId = null
+                page.forgetEntry(null)
                 renderHistory()
             }
             .show()
@@ -1543,8 +1539,8 @@ class MainActivity :
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.history_delete_confirm) { _, _ ->
                 for (entry in entries) {
-                    if (historyRepository.delete(entry.id) && entry.id == currentHistoryEntryId) {
-                        currentHistoryEntryId = null
+                    if (historyRepository.delete(entry.id)) {
+                        page.forgetEntry(entry.id)
                     }
                 }
                 renderHistory()
@@ -1574,31 +1570,10 @@ class MainActivity :
 
     // --- Clip contexts ------------------------------------------------------
 
-    private fun updateHistoryPage(context: ClipContext?, resolvedUrl: String?, title: String?) {
-        val entryId = context?.historyEntryId ?: return
-        try {
-            historyRepository.updatePage(entryId, resolvedUrl, title)
-        } catch (error: IllegalArgumentException) {
-            Log.w(LOG_TAG, "Skipping oversized page metadata in clip history")
-        }
-    }
-
-    private fun currentClipContext(): ClipContext? {
-        if (!::navigation.isInitialized) {
-            return null
-        }
-        return ClipContext(
-            currentHistoryEntryId,
-            navigation.currentGeneration(),
-            navigation.currentUrl(),
-            documentRevision,
-        )
-    }
-
     private fun contextForSession(session: GeckoSession?): ClipContext? {
         session?.let { sessionClipContexts[it] }?.let { return it }
         if (session === pageSession) {
-            return currentClipContext()
+            return page.currentClipContext()
         }
         return activePopupContext
     }
@@ -1613,83 +1588,6 @@ class MainActivity :
         }
         return contextForSession(session)
     }
-
-    private fun resolveHandoffContext(context: ClipContext?): ClipContext? {
-        if (context == null) {
-            return null
-        }
-        val generation = context.navigationGeneration
-        // A delayed delegate from an older share must never launch over the
-        // page that replaced it or mutate that older history entry.
-        if (!navigation.isCurrent(generation)) {
-            return null
-        }
-        val currentUrl = navigation.currentUrl()
-        if (context.sourceUrl != currentUrl || context.documentRevision != documentRevision) {
-            return null
-        }
-
-        val suppliedEntry = findHistoryEntry(context.historyEntryId)
-        val currentEntry = findHistoryEntry(currentHistoryEntryId)
-
-        if (suppliedEntry != null && !suppliedEntry.isSent) {
-            if (currentEntry != null && currentEntry.id != suppliedEntry.id) {
-                return null
-            }
-            currentHistoryEntryId = suppliedEntry.id
-            return ClipContext(suppliedEntry.id, generation, currentUrl, documentRevision)
-        }
-
-        // Reuse the rebound entry created after Clear History or a failed
-        // repeat handoff. Otherwise every retry would create another row.
-        if (currentEntry != null && !currentEntry.isSent) {
-            return ClipContext(currentEntry.id, generation, currentUrl, documentRevision)
-        }
-
-        // No usable receipt remains, or this page has already been clipped.
-        // Fork a fresh attempt so every Add-to-Obsidian action gets its own
-        // callback ID and exact resulting note target.
-        val url = navigation.currentUrl()
-        if (!AppLinks.isWebUrl(url)) {
-            return null
-        }
-        currentHistoryEntryId = recordHistoryReceipt(Origin.VIEW, url!!)
-        val replacement = ClipContext(currentHistoryEntryId, navigation.currentGeneration(), url, documentRevision)
-        updateHistoryPage(replacement, url, currentPageTitle)
-        return replacement
-    }
-
-    private fun recordHistoryReceipt(origin: Origin, url: String): String? = try {
-        historyRepository.recordReceived(origin, url)
-    } catch (error: RuntimeException) {
-        // History must never prevent the browser/clipper workflow. Very
-        // large URLs or an unavailable preference store remain usable,
-        // but that individual attempt is left untracked.
-        Log.w(LOG_TAG, "Continuing without a clip-history entry", error)
-        null
-    }
-
-    private fun findHistoryEntry(entryId: String?): ClipHistoryEntry? {
-        if (entryId == null) {
-            return null
-        }
-        return historyRepository.entries().firstOrNull { it.id == entryId }
-    }
-
-    private fun isCurrentClipContext(context: ClipContext?): Boolean = context != null &&
-        context.isCurrentAttempt(
-            navigation.isCurrent(context.navigationGeneration),
-            navigation.currentUrl(),
-            documentRevision,
-            currentHistoryEntryId,
-        )
-
-    private fun isCurrentDocumentContext(context: ClipContext?): Boolean = context != null &&
-        context.isSameDocument(
-            navigation.isCurrent(context.navigationGeneration),
-            navigation.currentUrl(),
-            documentRevision,
-        )
 
     // --- Back, load state, status -------------------------------------------
 
@@ -1758,7 +1656,7 @@ class MainActivity :
         override fun onPageMenu(anchor: View) {
             val url = navigation.currentUrl()
             if (AppLinks.isWebUrl(url)) {
-                pageMenu.show(anchor, url!!, currentPageTitle)
+                pageMenu.show(anchor, url!!, page.currentPageTitle)
             }
         }
 
@@ -1828,10 +1726,9 @@ class MainActivity :
         override fun activePopupContext(): ClipContext? = activePopupContext
 
         override fun resolveHandoffContext(popupContext: ClipContext?): ClipContext? =
-            this@MainActivity.resolveHandoffContext(popupContext)
+            page.resolveHandoffContext(popupContext)
 
-        override fun isCurrentClipContext(context: ClipContext?): Boolean =
-            this@MainActivity.isCurrentClipContext(context)
+        override fun isCurrentClipContext(context: ClipContext?): Boolean = page.isCurrentClipContext(context)
 
         override fun onSaveHandedOff(popupContext: ClipContext?, isCurrentContext: Boolean) {
             if (isCurrentContext) {
@@ -1849,7 +1746,7 @@ class MainActivity :
 
         override fun onReturnedFromHandoff() = discardPopup()
 
-        override fun currentHistoryEntryId(): String? = currentHistoryEntryId
+        override fun currentHistoryEntryId(): String? = page.currentHistoryEntryId
 
         override fun setStatus(message: String, colorResource: Int) = this@MainActivity.setStatus(message)
 
