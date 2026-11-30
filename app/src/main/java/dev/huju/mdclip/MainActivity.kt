@@ -16,6 +16,8 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.net.toUri
+import androidx.core.view.isVisible
 import dev.huju.mdclip.browser.AppLinks
 import dev.huju.mdclip.browser.BrowserChrome
 import dev.huju.mdclip.browser.ClipContext
@@ -42,6 +44,7 @@ import dev.huju.mdclip.settings.AppSettings
 import dev.huju.mdclip.settings.SettingsFileSync
 import dev.huju.mdclip.settings.SettingsPanel
 import dev.huju.mdclip.settings.StorageAccessController
+import dev.huju.mdclip.util.LOG_TAG
 import java.util.Collections
 import java.util.WeakHashMap
 import org.mozilla.geckoview.AllowOrDeny
@@ -276,7 +279,7 @@ class MainActivity :
         }
         currentHistoryEntryId?.let { outState.putString(STATE_HISTORY_ENTRY_ID, it) }
         currentPageTitle?.takeIf { it.isNotBlank() }?.let { outState.putString(STATE_CURRENT_TITLE, it) }
-        if (::settingsPanel.isInitialized && settingsPanel.visibility == View.VISIBLE) {
+        if (::settingsPanel.isInitialized && settingsPanel.isVisible) {
             outState.putBoolean(STATE_SETTINGS_OPEN, true)
         }
         super.onSaveInstanceState(outState)
@@ -299,7 +302,7 @@ class MainActivity :
         restorePendingRepaint()
         setPopupSessionActive(isClipSurfaceVisible())
         saveHandoff.onResume()
-        if (historyPanel.visibility == View.VISIBLE) {
+        if (historyPanel.isVisible) {
             renderHistory()
         }
         saveHandoff.checkUnconfirmedClip()
@@ -474,7 +477,7 @@ class MainActivity :
     }
 
     private fun onFaviconSaved() {
-        if (::historyPanel.isInitialized && historyPanel.visibility == View.VISIBLE) {
+        if (::historyPanel.isInitialized && historyPanel.isVisible) {
             renderHistory()
         }
     }
@@ -580,7 +583,7 @@ class MainActivity :
         }
 
         override fun onPaintStatusReset(session: GeckoSession) {
-            Log.d(TAG, "Paint status reset, current=" + isCurrentPageCallback(session, generation))
+            Log.d(LOG_TAG, "Paint status reset, current=" + isCurrentPageCallback(session, generation))
             if (isCurrentPageCallback(session, generation)) {
                 navigation.onPaintStatusReset(generation)
                 chrome.pageView.coverUntilFirstPaint(getColor(R.color.clipper_background))
@@ -660,7 +663,10 @@ class MainActivity :
     private inner class PageProgressDelegate(private val generation: Long) : GeckoSession.ProgressDelegate {
         override fun onPageStart(session: GeckoSession, url: String) {
             val current = isCurrentPageCallback(session, generation)
-            Log.d(TAG, "Page start gen=$generation current=$current " + if (url.startsWith("data:")) "data:…" else url)
+            Log.d(
+                LOG_TAG,
+                "Page start gen=$generation current=$current " + if (url.startsWith("data:")) "data:…" else url,
+            )
             if (!current) {
                 return
             }
@@ -700,7 +706,7 @@ class MainActivity :
 
         override fun onPageStop(session: GeckoSession, success: Boolean) {
             val current = isCurrentPageCallback(session, generation)
-            Log.d(TAG, "Page stop gen=$generation current=$current success=$success")
+            Log.d(LOG_TAG, "Page stop gen=$generation current=$current success=$success")
             if (!current) {
                 return
             }
@@ -756,7 +762,7 @@ class MainActivity :
             if (!isCurrentPageCallback(source, generation)) {
                 return@runOnUiThread
             }
-            Log.w(TAG, "Page GeckoSession $reason; generation=$generation; url=${navigation.currentUrl()}")
+            Log.w(LOG_TAG, "Page GeckoSession $reason; generation=$generation; url=${navigation.currentUrl()}")
             navigation.onSessionUnavailable(generation)
             finishPageRefresh(generation)
             pageAction = null
@@ -808,7 +814,7 @@ class MainActivity :
                 }
                 attempt < 100 -> showPopupSessionWhenOpen(session, attempt + 1)
                 else -> {
-                    Log.w(TAG, "A new tab was never opened by Gecko")
+                    Log.w(LOG_TAG, "A new tab was never opened by Gecko")
                     detachedSessions.remove(session)
                 }
             }
@@ -884,7 +890,7 @@ class MainActivity :
             return
         }
         val generation = navigation.beginRecovery()
-        Log.i(TAG, "Recovering generation=$generation; url=$url")
+        Log.i(LOG_TAG, "Recovering generation=$generation; url=$url")
         pageAction = null
         canGoBack = false
         val session = replacePageSession(
@@ -913,7 +919,7 @@ class MainActivity :
         try {
             runtime.webExtensionController.setTabActive(session, active)
         } catch (error: IllegalStateException) {
-            Log.d(TAG, "Ignoring tab-active update for a closed session", error)
+            Log.d(LOG_TAG, "Ignoring tab-active update for a closed session", error)
         }
     }
 
@@ -938,7 +944,7 @@ class MainActivity :
                     if (destroying) {
                         return@accept
                     }
-                    Log.e(TAG, "Bundled extension installation failed", error)
+                    Log.e(LOG_TAG, "Bundled extension installation failed", error)
                     setStatus("Clipper install failed: " + error?.message)
                 },
             )
@@ -997,7 +1003,7 @@ class MainActivity :
     private fun handleHomeAction(uri: String) {
         val current = navigation.currentUrl()
         if (current == null || !current.startsWith("data:")) {
-            Log.w(TAG, "Ignoring a home-page link outside the home page")
+            Log.w(LOG_TAG, "Ignoring a home-page link outside the home page")
             return
         }
         val action = HomePage.parseAction(uri) ?: return
@@ -1069,7 +1075,7 @@ class MainActivity :
      */
     private fun handleUnknownHost(generation: Long) {
         val currentUrl = navigation.currentUrl()
-        val shown = currentUrl?.let { Uri.parse(it).host } ?: currentUrl
+        val shown = currentUrl?.let { it.toUri().host } ?: currentUrl
         if (typedLoadGeneration == generation) {
             currentHistoryEntryId?.let { historyRepository.delete(it) }
             Toast.makeText(this, getString(R.string.no_site_toast, shown), Toast.LENGTH_LONG).show()
@@ -1156,9 +1162,9 @@ class MainActivity :
         if (!::navigation.isInitialized || !activityStarted) {
             return
         }
-        Log.d(TAG, "Auto-open check: " + navigation.describeAutoOpenState())
+        Log.d(LOG_TAG, "Auto-open check: " + navigation.describeAutoOpenState())
         navigation.maybeScheduleAutoOpen {
-            Log.d(TAG, "Auto-opening the clipper")
+            Log.d(LOG_TAG, "Auto-opening the clipper")
             openClipper()
         }
         updateClipButton()
@@ -1231,8 +1237,8 @@ class MainActivity :
         if (!::chrome.isInitialized) {
             return
         }
-        val historyVisible = historyPanel.visibility == View.VISIBLE
-        val settingsVisible = settingsPanel.visibility == View.VISIBLE
+        val historyVisible = historyPanel.isVisible
+        val settingsVisible = settingsPanel.isVisible
         val overlayVisible = historyVisible || settingsVisible
         val popupReady = isPopupReady()
         val clipVisible = selectedSurface == Surface.CLIP && popupReady && !overlayVisible
@@ -1264,7 +1270,7 @@ class MainActivity :
         chrome.pageRefresh.isEnabled = pageInView &&
             ::navigation.isInitialized &&
             AppLinks.isWebUrl(navigation.currentUrl()) &&
-            (chrome.stateCard.visibility != View.VISIBLE || chrome.pageRefresh.isRefreshing)
+            (!chrome.stateCard.isVisible || chrome.pageRefresh.isRefreshing)
         chrome.pageRefresh.importantForAccessibility = accessibility(pageInView)
         chrome.stateCard.importantForAccessibility = accessibility(pageInView)
         popupContainer.importantForAccessibility = accessibility(clipVisible)
@@ -1279,7 +1285,7 @@ class MainActivity :
     }
 
     private fun isClipSurfaceVisible(): Boolean =
-        selectedSurface == Surface.CLIP && isPopupReady() && chrome.popupContainer.visibility == View.VISIBLE
+        selectedSurface == Surface.CLIP && isPopupReady() && chrome.popupContainer.isVisible
 
     override fun onBrowserAction(extension: WebExtension, session: GeckoSession?, action: WebExtension.Action) {
         rememberAction(session, action)
@@ -1327,7 +1333,7 @@ class MainActivity :
         if (popupContext == null) {
             selectedSurface = Surface.WEBSITE
             updateClipButton()
-            Log.d(TAG, "Ignoring popup callback without a current native request")
+            Log.d(LOG_TAG, "Ignoring popup callback without a current native request")
             return null
         }
         pendingPopupContext = null
@@ -1424,7 +1430,7 @@ class MainActivity :
     private fun openClipperSettings(section: String? = null, fromAppSettings: Boolean = false) {
         var optionsUrl = clipperExtension?.metaData?.optionsPageUrl
         if (optionsUrl != null && section != null) {
-            optionsUrl = Uri.parse(optionsUrl).buildUpon().appendQueryParameter("section", section).build().toString()
+            optionsUrl = optionsUrl.toUri().buildUpon().appendQueryParameter("section", section).build().toString()
         }
         if (optionsUrl == null) {
             Toast.makeText(this, R.string.clipper_settings_unavailable, Toast.LENGTH_LONG).show()
@@ -1551,7 +1557,7 @@ class MainActivity :
         historyPanel.render(entries)
         backfillFavicons(entries)
         notePresence.refresh(entries) {
-            if (historyPanel.visibility == View.VISIBLE) {
+            if (historyPanel.isVisible) {
                 historyPanel.render(historyRepository.entries())
             }
         }
@@ -1573,7 +1579,7 @@ class MainActivity :
         try {
             historyRepository.updatePage(entryId, resolvedUrl, title)
         } catch (error: IllegalArgumentException) {
-            Log.w(TAG, "Skipping oversized page metadata in clip history")
+            Log.w(LOG_TAG, "Skipping oversized page metadata in clip history")
         }
     }
 
@@ -1659,7 +1665,7 @@ class MainActivity :
         // History must never prevent the browser/clipper workflow. Very
         // large URLs or an unavailable preference store remain usable,
         // but that individual attempt is left untracked.
-        Log.w(TAG, "Continuing without a clip-history entry", error)
+        Log.w(LOG_TAG, "Continuing without a clip-history entry", error)
         null
     }
 
@@ -1690,8 +1696,8 @@ class MainActivity :
     private fun navigateBack() {
         val session = pageSession
         when {
-            settingsPanel.visibility == View.VISIBLE -> if (!settingsPanel.navigateBack()) hideSettings()
-            historyPanel.visibility == View.VISIBLE -> hideHistory()
+            settingsPanel.isVisible -> if (!settingsPanel.navigateBack()) hideSettings()
+            historyPanel.isVisible -> hideHistory()
             selectedSurface == Surface.CLIP && popupIsAuxiliary -> closeAuxiliaryPopup()
             selectedSurface == Surface.CLIP -> selectWebsiteSurface()
             session != null && session.isOpen && canGoBack -> session.goBack()
@@ -1707,9 +1713,9 @@ class MainActivity :
         chrome.stateCard.visibility = View.VISIBLE
         chrome.stateCard.bringToFront()
         when {
-            chrome.popupContainer.visibility == View.VISIBLE -> chrome.popupContainer.bringToFront()
-            settingsPanel.visibility == View.VISIBLE -> settingsPanel.bringToFront()
-            historyPanel.visibility == View.VISIBLE -> historyPanel.bringToFront()
+            chrome.popupContainer.isVisible -> chrome.popupContainer.bringToFront()
+            settingsPanel.isVisible -> settingsPanel.bringToFront()
+            historyPanel.isVisible -> historyPanel.bringToFront()
         }
         updateClipButton()
     }
@@ -1721,7 +1727,7 @@ class MainActivity :
 
     /** Progress and problems for the log (the smoke test reads these lines). */
     private fun setStatus(message: String) {
-        Log.d(TAG, message)
+        Log.d(LOG_TAG, message)
     }
 
     // --- Listeners --------------------------------------------------------
@@ -1742,11 +1748,11 @@ class MainActivity :
         override fun onHome() = goHome()
 
         override fun onHistoryButton() {
-            if (historyPanel.visibility == View.VISIBLE) hideHistory() else showHistory()
+            if (historyPanel.isVisible) hideHistory() else showHistory()
         }
 
         override fun onSettingsButton() {
-            if (settingsPanel.visibility == View.VISIBLE) hideSettings() else showSettings()
+            if (settingsPanel.isVisible) hideSettings() else showSettings()
         }
 
         override fun onPageMenu(anchor: View) {
@@ -1852,7 +1858,7 @@ class MainActivity :
         override fun openHistoryPage(entry: ClipHistoryEntry) = this@MainActivity.openHistoryPage(entry)
 
         override fun refreshHistory(force: Boolean) {
-            if (force || historyPanel.visibility == View.VISIBLE) {
+            if (force || historyPanel.isVisible) {
                 renderHistory()
             }
         }
@@ -1861,7 +1867,6 @@ class MainActivity :
     }
 
     private companion object {
-        const val TAG = "MarkdownClipper"
         const val EXTENSION_ID = "md-clip@huju.dev"
         const val EXTENSION_LOCATION = "resource://android/assets/extensions/md-clip/"
         const val STATE_CURRENT_URL = "current_url"

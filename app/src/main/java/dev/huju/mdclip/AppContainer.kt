@@ -1,6 +1,7 @@
 package dev.huju.mdclip
 
 import android.content.Context
+import androidx.core.content.edit
 import dev.huju.mdclip.history.ClipHistoryRepository
 import dev.huju.mdclip.history.FaviconStore
 import dev.huju.mdclip.obsidian.NotePresenceTracker
@@ -54,7 +55,7 @@ internal class AppContainer(context: Context) {
             override fun load(): String? = preferences.getString(HISTORY_KEY, null)
 
             override fun save(payload: String) {
-                preferences.edit().putString(HISTORY_KEY, payload).apply()
+                preferences.edit { putString(HISTORY_KEY, payload) }
             }
         }
         return ClipHistoryRepository(

@@ -6,7 +6,9 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
 import android.util.Log
+import androidx.core.net.toUri
 import dev.huju.mdclip.R
+import dev.huju.mdclip.util.LOG_TAG
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.security.MessageDigest
@@ -67,12 +69,12 @@ internal class SettingsFileSync(
         reading = true
         executor.execute {
             val content = try {
-                read(Uri.parse(uri))
+                read(uri.toUri())
             } catch (error: IOException) {
-                Log.w(TAG, "Could not read the settings file", error)
+                Log.w(LOG_TAG, "Could not read the settings file", error)
                 null
             } catch (error: RuntimeException) {
-                Log.w(TAG, "Could not read the settings file", error)
+                Log.w(LOG_TAG, "Could not read the settings file", error)
                 null
             }
             val contentHash = content?.let { sha256(it) }
@@ -113,7 +115,7 @@ internal class SettingsFileSync(
         } else {
             failedHash = hash
             listener.onSettingsSyncProblem(context.getString(R.string.settings_file_invalid, name))
-            Log.w(TAG, "Clipper rejected the settings file: $error")
+            Log.w(LOG_TAG, "Clipper rejected the settings file: $error")
         }
     }
 
@@ -151,10 +153,10 @@ internal class SettingsFileSync(
                 out.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                 true
             } catch (error: IOException) {
-                Log.w(TAG, "Could not write the settings file", error)
+                Log.w(LOG_TAG, "Could not write the settings file", error)
                 false
             } catch (error: RuntimeException) {
-                Log.w(TAG, "Could not write the settings file", error)
+                Log.w(LOG_TAG, "Could not write the settings file", error)
                 false
             }
             mainThread.post {
@@ -187,7 +189,7 @@ internal class SettingsFileSync(
             return null
         }
         try {
-            context.contentResolver.query(Uri.parse(uri), arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            context.contentResolver.query(uri.toUri(), arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                 .use { cursor ->
                     if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) {
                         return cursor.getString(0)
@@ -217,7 +219,6 @@ internal class SettingsFileSync(
     }
 
     private companion object {
-        const val TAG = "MarkdownClipper"
         const val MAX_BYTES = 5 * 1024 * 1024
 
         fun sha256(text: String): String = MessageDigest.getInstance("SHA-256")

@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.util.Log
 import dev.huju.mdclip.obsidian.ClipCallbackContract
 import dev.huju.mdclip.obsidian.ObsidianNoteTarget
+import dev.huju.mdclip.util.LOG_TAG
 
 /** Receives Obsidian's x-success response without pulling the user out of Obsidian. */
 class ClipSavedCallbackActivity : Activity() {
@@ -40,27 +41,23 @@ class ClipSavedCallbackActivity : Activity() {
         val entryId = pathSegments[0]
         val actualTarget = ObsidianNoteTarget.parseOpenUri(data.getQueryParameter("url"))
         if (actualTarget == null) {
-            Log.w(TAG, "Ignoring Obsidian callback without a safe note target")
+            Log.w(LOG_TAG, "Ignoring Obsidian callback without a safe note target")
             return
         }
 
         val changed = try {
             appContainer.history.markSaved(entryId, actualTarget)
         } catch (error: RuntimeException) {
-            Log.e(TAG, "Could not persist Obsidian save callback", error)
+            Log.e(LOG_TAG, "Could not persist Obsidian save callback", error)
             return
         }
         Log.d(
-            TAG,
+            LOG_TAG,
             if (changed) {
                 "Confirmed saved Obsidian note in clip history"
             } else {
                 "Ignored stale or duplicate Obsidian save callback"
             },
         )
-    }
-
-    private companion object {
-        const val TAG = "MarkdownClipper"
     }
 }

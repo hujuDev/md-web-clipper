@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Process
 import android.util.Log
 import dev.huju.mdclip.settings.AppSettings
+import dev.huju.mdclip.util.LOG_TAG
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 
@@ -18,7 +19,7 @@ class ClipperApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         if (!isMainProcess()) {
-            Log.d(TAG, "Skipping GeckoRuntime initialization in " + currentProcessName())
+            Log.d(LOG_TAG, "Skipping GeckoRuntime initialization in " + currentProcessName())
         }
     }
 
@@ -49,7 +50,6 @@ class ClipperApplication : Application() {
     }
 
     companion object {
-        private const val TAG = "MarkdownClipper"
 
         /**
          * Pages, the clipper and its reading view ("auto" appearance) follow the

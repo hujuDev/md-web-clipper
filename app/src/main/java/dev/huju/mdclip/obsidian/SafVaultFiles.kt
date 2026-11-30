@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import androidx.core.net.toUri
 import kotlin.math.max
 
 /**
@@ -11,7 +12,7 @@ import kotlin.math.max
  * The grant may be the vault itself or a folder that contains the vaults.
  */
 internal class SafVaultFiles(private val resolver: ContentResolver, treeUri: String?) : VaultFiles {
-    private val treeUri: Uri? = if (treeUri.isNullOrBlank()) null else Uri.parse(treeUri)
+    private val treeUri: Uri? = if (treeUri.isNullOrBlank()) null else treeUri.toUri()
 
     /** One child document: id, display name and MIME type. */
     private class Child(val id: String?, val name: String?, val mimeType: String?)

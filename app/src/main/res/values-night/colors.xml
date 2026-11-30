@@ -16,9 +16,5 @@
     <color name="clipper_success">#84D7AE</color>
     <color name="clipper_shared">#C8BEFF</color>
     <color name="clipper_sent">#F3C66C</color>
-    <color name="clipper_chip_shared">#393153</color>
-    <color name="clipper_chip_opened">#302D39</color>
-    <color name="clipper_chip_sent">#463A20</color>
-    <color name="clipper_chip_saved">#1E4032</color>
     <color name="clipper_primary_soft">#35305A</color>
 </resources>

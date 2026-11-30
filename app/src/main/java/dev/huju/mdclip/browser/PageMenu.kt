@@ -13,6 +13,7 @@ import android.os.Parcelable
 import android.view.View
 import android.widget.PopupMenu
 import android.widget.Toast
+import androidx.core.net.toUri
 import dev.huju.mdclip.MainActivity
 import dev.huju.mdclip.R
 
@@ -41,7 +42,7 @@ internal class PageMenu(private val activity: Activity) {
      * a chooser without this app is shown instead.
      */
     private fun openInBrowser(url: String) {
-        val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+        val view = Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
         val preferred = activity.packageManager.resolveActivity(view, PackageManager.MATCH_DEFAULT_ONLY)
         val browser = preferred?.activityInfo?.packageName
         try {
@@ -69,7 +70,7 @@ internal class PageMenu(private val activity: Activity) {
 
     private fun copy(url: String) {
         val clipboard = activity.getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newRawUri(null, Uri.parse(url)))
+        clipboard.setPrimaryClip(ClipData.newRawUri(null, url.toUri()))
         // Android 13+ shows its own copy confirmation.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             Toast.makeText(activity, R.string.toast_link_copied, Toast.LENGTH_SHORT).show()

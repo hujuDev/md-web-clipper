@@ -9,7 +9,9 @@ import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
 import dev.huju.mdclip.R
+import dev.huju.mdclip.util.LOG_TAG
 
 /**
  * The files and folders the user grants the app through the system pickers:
@@ -127,7 +129,7 @@ internal class StorageAccessController(private val activity: ComponentActivity, 
     private fun startInVault(intent: Intent): Intent {
         val tree = AppSettings.vaultFolderUri(activity) ?: return intent
         try {
-            val treeUri = Uri.parse(tree)
+            val treeUri = tree.toUri()
             intent.putExtra(
                 DocumentsContract.EXTRA_INITIAL_URI,
                 DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri)),
@@ -149,7 +151,7 @@ internal class StorageAccessController(private val activity: ComponentActivity, 
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
         } catch (error: SecurityException) {
-            Log.w(TAG, "Could not keep access to the new settings file", error)
+            Log.w(LOG_TAG, "Could not keep access to the new settings file", error)
         }
         settingsFileBeingReplaced = AppSettings.settingsFileUri(activity)
         host.settingsFileSync().createFile(uri)
@@ -164,7 +166,7 @@ internal class StorageAccessController(private val activity: ComponentActivity, 
         try {
             activity.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (error: SecurityException) {
-            Log.w(TAG, "Could not keep access to the settings file", error)
+            Log.w(LOG_TAG, "Could not keep access to the settings file", error)
         }
         releaseSettingsFile()
         AppSettings.setSettingsFileUri(activity, uri.toString())
@@ -201,7 +203,7 @@ internal class StorageAccessController(private val activity: ComponentActivity, 
         try {
             activity.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (error: SecurityException) {
-            Log.w(TAG, "Could not keep access to the vault folder", error)
+            Log.w(LOG_TAG, "Could not keep access to the vault folder", error)
             Toast.makeText(activity, R.string.settings_vault_none, Toast.LENGTH_LONG).show()
             return
         }
@@ -214,7 +216,7 @@ internal class StorageAccessController(private val activity: ComponentActivity, 
         val previous = AppSettings.vaultFolderUri(activity) ?: return
         try {
             activity.contentResolver.releasePersistableUriPermission(
-                Uri.parse(previous),
+                previous.toUri(),
                 Intent.FLAG_GRANT_READ_URI_PERMISSION,
             )
         } catch (ignored: SecurityException) {
@@ -223,7 +225,6 @@ internal class StorageAccessController(private val activity: ComponentActivity, 
     }
 
     companion object {
-        private const val TAG = "MarkdownClipper"
 
         /** The granted folder's path within its storage volume, for display. */
         @JvmStatic
@@ -232,7 +233,7 @@ internal class StorageAccessController(private val activity: ComponentActivity, 
                 return null
             }
             return try {
-                val id = DocumentsContract.getTreeDocumentId(Uri.parse(treeUri))
+                val id = DocumentsContract.getTreeDocumentId(treeUri.toUri())
                 val path = id.substringAfter(':', id)
                 path.ifEmpty { id }
             } catch (error: RuntimeException) {

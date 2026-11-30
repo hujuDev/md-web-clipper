@@ -380,7 +380,18 @@ internal class SettingsPanel(
                 override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                     super.onInitializeAccessibilityNodeInfo(host, info)
                     info.isCheckable = true
-                    info.isChecked = host.isSelected
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                        info.setChecked(
+                            if (host.isSelected) {
+                                AccessibilityNodeInfo.CHECKED_STATE_TRUE
+                            } else {
+                                AccessibilityNodeInfo.CHECKED_STATE_FALSE
+                            },
+                        )
+                    } else {
+                        @Suppress("DEPRECATION")
+                        info.isChecked = host.isSelected
+                    }
                 }
             }
             setOnClickListener {

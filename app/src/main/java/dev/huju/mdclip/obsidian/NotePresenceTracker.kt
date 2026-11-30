@@ -7,6 +7,7 @@ import android.util.Log
 import dev.huju.mdclip.history.ClipHistoryEntry
 import dev.huju.mdclip.history.ClipHistoryRepository
 import dev.huju.mdclip.settings.AppSettings
+import dev.huju.mdclip.util.LOG_TAG
 import java.util.concurrent.Executor
 import java.util.function.Consumer
 
@@ -85,16 +86,12 @@ internal class NotePresenceTracker(
         return try {
             repository.markSaved(entry.id, actual, result.savedAtMillis).also { changed ->
                 if (changed) {
-                    Log.d(TAG, "Found clipped note in the vault: " + actual.noteLabel)
+                    Log.d(LOG_TAG, "Found clipped note in the vault: " + actual.noteLabel)
                 }
             }
         } catch (error: RuntimeException) {
-            Log.e(TAG, "Could not record the saved note", error)
+            Log.e(LOG_TAG, "Could not record the saved note", error)
             false
         }
-    }
-
-    private companion object {
-        const val TAG = "MarkdownClipper"
     }
 }

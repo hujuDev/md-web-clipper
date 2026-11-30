@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import dev.huju.mdclip.R
 import dev.huju.mdclip.appContainer
+import dev.huju.mdclip.util.LOG_TAG
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -61,7 +62,7 @@ internal class FileTransferController(
                 singleFilePicker.launch(mimeTypes)
             }
         } catch (error: ActivityNotFoundException) {
-            Log.w(TAG, "No document picker available", error)
+            Log.w(LOG_TAG, "No document picker available", error)
             deliverFilePick(null)
         }
     }
@@ -97,7 +98,7 @@ internal class FileTransferController(
             val spooled = try {
                 spool(body)
             } catch (error: IOException) {
-                Log.w(TAG, "Reading download failed", error)
+                Log.w(LOG_TAG, "Reading download failed", error)
                 null
             }
             activity.runOnUiThread {
@@ -138,10 +139,10 @@ internal class FileTransferController(
                 out.use { output -> spooled.inputStream().use { it.copyTo(output) } }
                 true
             } catch (error: IOException) {
-                Log.w(TAG, "Saving download failed", error)
+                Log.w(LOG_TAG, "Saving download failed", error)
                 false
             } catch (error: SecurityException) {
-                Log.w(TAG, "Saving download failed", error)
+                Log.w(LOG_TAG, "Saving download failed", error)
                 false
             } finally {
                 spooled.delete()
@@ -196,7 +197,6 @@ internal class FileTransferController(
     }
 
     private companion object {
-        const val TAG = "MarkdownClipper"
         const val DOWNLOAD_CACHE = "downloads"
         const val STALE_AFTER_MS = 60 * 60 * 1000L
 

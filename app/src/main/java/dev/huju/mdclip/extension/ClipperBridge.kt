@@ -3,6 +3,7 @@ package dev.huju.mdclip.extension
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import dev.huju.mdclip.util.LOG_TAG
 import org.json.JSONException
 import org.json.JSONObject
 import org.mozilla.geckoview.WebExtension
@@ -70,7 +71,7 @@ internal class ClipperBridge(private val listener: Listener) {
 
     val messageDelegate: WebExtension.MessageDelegate = object : WebExtension.MessageDelegate {
         override fun onConnect(port: WebExtension.Port) {
-            Log.d(TAG, "Clipper port connected")
+            Log.d(LOG_TAG, "Clipper port connected")
             onMain {
                 this@ClipperBridge.port = port
                 port.setDelegate(portDelegate)
@@ -86,7 +87,7 @@ internal class ClipperBridge(private val listener: Listener) {
         }
 
         override fun onDisconnect(port: WebExtension.Port) {
-            Log.d(TAG, "Clipper port disconnected")
+            Log.d(LOG_TAG, "Clipper port disconnected")
             onMain {
                 if (this@ClipperBridge.port === port) {
                     this@ClipperBridge.port = null
@@ -133,10 +134,10 @@ internal class ClipperBridge(private val listener: Listener) {
             target.postMessage(JSONObject().put("action", action).apply(fill))
             true
         } catch (error: JSONException) {
-            Log.w(TAG, "Could not message the clipper ($action)", error)
+            Log.w(LOG_TAG, "Could not message the clipper ($action)", error)
             false
         } catch (error: RuntimeException) {
-            Log.w(TAG, "Could not message the clipper ($action)", error)
+            Log.w(LOG_TAG, "Could not message the clipper ($action)", error)
             false
         }
     }
@@ -149,6 +150,5 @@ internal class ClipperBridge(private val listener: Listener) {
     companion object {
         /** The native app name the extension connects to. */
         const val NATIVE_APP = "webclipper"
-        private const val TAG = "MarkdownClipper"
     }
 }

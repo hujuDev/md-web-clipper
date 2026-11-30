@@ -9,12 +9,14 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.widget.Toast
+import androidx.core.net.toUri
 import dev.huju.mdclip.R
 import dev.huju.mdclip.browser.ClipContext
 import dev.huju.mdclip.history.ClipHistoryEntry
 import dev.huju.mdclip.history.ClipHistoryRepository
 import dev.huju.mdclip.history.UnconfirmedClipNotice
 import dev.huju.mdclip.settings.AppSettings
+import dev.huju.mdclip.util.LOG_TAG
 
 /**
  * Hands clips to Obsidian and follows up on them.
@@ -95,7 +97,7 @@ internal class SaveHandoffController(
     fun handleSaveLink(url: String, suppliedContext: ClipContext?) {
         activity.runOnUiThread {
             if (handoffPending || url == vaultCheckUrl) {
-                Log.d(TAG, "Ignoring duplicate Obsidian handoff callback")
+                Log.d(LOG_TAG, "Ignoring duplicate Obsidian handoff callback")
                 return@runOnUiThread
             }
             val popupContext = suppliedContext ?: host.activePopupContext()
@@ -117,7 +119,7 @@ internal class SaveHandoffController(
                     vaultCheckUrl = null
                     launch(url, popupContext)
                 } else {
-                    Log.w(TAG, "Clip vault \"$vault\" not among $alternatives")
+                    Log.w(LOG_TAG, "Clip vault \"$vault\" not among $alternatives")
                     showVaultMissingDialog(vault, alternatives) { launch(url, popupContext) }
                 }
             }
@@ -169,14 +171,14 @@ internal class SaveHandoffController(
         val entries = history.entries()
         val entry = unconfirmedNotice.takeUnconfirmed(entries, now)
         if (entry != null) {
-            Log.w(TAG, "Obsidian never confirmed clip " + entry.id + " sent at " + entry.sentAt)
+            Log.w(LOG_TAG, "Obsidian never confirmed clip " + entry.id + " sent at " + entry.sentAt)
             notePresence.check(entry) { presence ->
                 // Obsidian often never calls back, so only a note that is
                 // absent from the vault is worth interrupting the user for.
                 if (presence == NotePresence.MISSING) {
                     showUnconfirmedClipDialog(entry)
                 } else {
-                    Log.i(TAG, "Clip " + entry.id + " has no confirmation; note is " + presence)
+                    Log.i(LOG_TAG, "Clip " + entry.id + " has no confirmation; note is " + presence)
                     host.refreshHistory(true)
                 }
             }
@@ -192,12 +194,12 @@ internal class SaveHandoffController(
     /** Opens Obsidian with the save link and records the attempt in history. */
     private fun launch(url: String, popupContext: ClipContext?) {
         if (handoffPending) {
-            Log.d(TAG, "Ignoring duplicate Obsidian handoff callback")
+            Log.d(LOG_TAG, "Ignoring duplicate Obsidian handoff callback")
             return
         }
         val context = host.resolveHandoffContext(popupContext)
         if (context == null) {
-            Log.w(TAG, "Ignoring stale or uncorrelated Obsidian handoff")
+            Log.w(LOG_TAG, "Ignoring stale or uncorrelated Obsidian handoff")
             return
         }
         val historyEntryId = context.historyEntryId
@@ -206,7 +208,7 @@ internal class SaveHandoffController(
             "|" +
             (target?.handoffKey ?: Integer.toHexString(url.hashCode()))
         if (handoffKey == lastHandoffKey) {
-            Log.d(TAG, "Ignoring duplicate Obsidian handoff callback")
+            Log.d(LOG_TAG, "Ignoring duplicate Obsidian handoff callback")
             return
         }
 
@@ -230,7 +232,7 @@ internal class SaveHandoffController(
             try {
                 history.markSent(historyEntryId, target!!)
             } catch (error: RuntimeException) {
-                Log.e(TAG, "Could not persist Obsidian handoff", error)
+                Log.e(LOG_TAG, "Could not persist Obsidian handoff", error)
             }
         }
         val isCurrentContext = host.isCurrentClipContext(context)
@@ -272,7 +274,7 @@ internal class SaveHandoffController(
 
     /** @return false when no Obsidian app could take the link */
     private fun openInObsidian(uri: String): Boolean = try {
-        activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(OBSIDIAN_PACKAGE))
+        activity.startActivity(Intent(Intent.ACTION_VIEW, uri.toUri()).setPackage(OBSIDIAN_PACKAGE))
         true
     } catch (error: ActivityNotFoundException) {
         false
@@ -286,7 +288,6 @@ internal class SaveHandoffController(
     }
 
     private companion object {
-        const val TAG = "MarkdownClipper"
         const val OBSIDIAN_PACKAGE = "md.obsidian"
     }
 }

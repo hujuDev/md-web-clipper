@@ -3,6 +3,7 @@ package dev.huju.mdclip.settings
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import androidx.core.content.edit
 
 /** Small app-owned preference store, intentionally separate from clip history. */
 object AppSettings {
@@ -33,7 +34,7 @@ object AppSettings {
 
     @JvmStatic
     fun setThemeMode(context: Context, mode: ThemeMode) {
-        preferences(context).edit().putString(THEME_KEY, mode.preferenceValue).apply()
+        preferences(context).edit { putString(THEME_KEY, mode.preferenceValue) }
     }
 
     /** Whether shared and pasted links open the clip view once loaded. */
@@ -42,7 +43,7 @@ object AppSettings {
 
     @JvmStatic
     fun setAutoOpenClipper(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(AUTO_OPEN_CLIPPER_KEY, enabled).apply()
+        preferences(context).edit { putBoolean(AUTO_OPEN_CLIPPER_KEY, enabled) }
     }
 
     /** Whether shared and pasted pages switch to the reading view once loaded. */
@@ -51,7 +52,7 @@ object AppSettings {
 
     @JvmStatic
     fun setOpenInReader(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(OPEN_IN_READER_KEY, enabled).apply()
+        preferences(context).edit { putBoolean(OPEN_IN_READER_KEY, enabled) }
     }
 
     /** The clipper settings file the app follows (opt-in), or null. */
@@ -95,9 +96,9 @@ object AppSettings {
     }
 
     private fun putOrRemove(context: Context, key: String, value: String?) {
-        val editor = preferences(context).edit()
-        if (value == null) editor.remove(key) else editor.putString(key, value)
-        editor.apply()
+        preferences(context).edit {
+            if (value == null) remove(key) else putString(key, value)
+        }
     }
 
     private fun preferences(context: Context): SharedPreferences =

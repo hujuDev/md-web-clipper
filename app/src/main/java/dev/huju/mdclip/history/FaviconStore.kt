@@ -7,6 +7,8 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Base64
 import android.util.Log
+import androidx.core.graphics.scale
+import dev.huju.mdclip.util.LOG_TAG
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -135,7 +137,7 @@ internal class FaviconStore(context: Context, private val executor: Executor) {
     }
 
     private fun save(key: String, icon: Bitmap): Bitmap? {
-        val scaled = Bitmap.createScaledBitmap(icon, SIZE_PX, SIZE_PX, true)
+        val scaled = icon.scale(SIZE_PX, SIZE_PX)
         if (!directory.isDirectory && !directory.mkdirs()) {
             return null
         }
@@ -143,7 +145,7 @@ internal class FaviconStore(context: Context, private val executor: Executor) {
             FileOutputStream(file(key)).use { out -> scaled.compress(Bitmap.CompressFormat.PNG, 100, out) }
             scaled
         } catch (error: IOException) {
-            Log.w(TAG, "Could not store a site icon", error)
+            Log.w(LOG_TAG, "Could not store a site icon", error)
             null
         }
     }
@@ -151,7 +153,6 @@ internal class FaviconStore(context: Context, private val executor: Executor) {
     private fun file(key: String) = File(directory, "$key.png")
 
     private companion object {
-        const val TAG = "MarkdownClipper"
         const val SIZE_PX = 64
         const val MAX_BYTES = 512 * 1024
         const val REFRESH_AFTER_MS = 14L * 24 * 60 * 60 * 1000
