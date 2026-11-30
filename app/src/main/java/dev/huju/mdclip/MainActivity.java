@@ -46,6 +46,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.WeakHashMap;
 
 public final class MainActivity extends ComponentActivity implements
@@ -311,7 +312,7 @@ public final class MainActivity extends ComponentActivity implements
             // colors (e.g. after a theme change) and the latest history.
             showStartPage();
         } else if (restoredUrl != null && !restoredUrl.isBlank()) {
-            if (isWebUrl(restoredUrl)) {
+            if (AppLinks.isWebUrl(restoredUrl)) {
                 setAddressText(restoredUrl);
             }
             loadPage(PageLoadRequest.preserve(restoredUrl, false));
@@ -787,7 +788,7 @@ public final class MainActivity extends ComponentActivity implements
         if (pageToolsRow == null) {
             return;
         }
-        boolean onWebPage = navigation != null && isWebUrl(navigation.currentUrl());
+        boolean onWebPage = navigation != null && AppLinks.isWebUrl(navigation.currentUrl());
         boolean editing = addressInput != null && addressInput.hasFocus();
         pageToolsRow.setVisibility(onWebPage && !editing ? View.VISIBLE : View.GONE);
         if (pageMenuButton != null) {
@@ -802,7 +803,7 @@ public final class MainActivity extends ComponentActivity implements
 
     private void showPageMenu(View anchor) {
         String url = navigation != null ? navigation.currentUrl() : null;
-        if (!isWebUrl(url)) {
+        if (!AppLinks.isWebUrl(url)) {
             return;
         }
         android.widget.PopupMenu menu = new android.widget.PopupMenu(this, anchor);
@@ -897,8 +898,8 @@ public final class MainActivity extends ComponentActivity implements
         if (!AppSettings.openInReader(this)
                 || autoReaderGeneration == generation
                 || navigation == null
-                || !isWebUrl(navigation.currentUrl())
-                || !isWebUrl(loadingDocumentUrl)) {
+                || !AppLinks.isWebUrl(navigation.currentUrl())
+                || !AppLinks.isWebUrl(loadingDocumentUrl)) {
             return;
         }
         if (!clipperBridge.isConnected()) {
@@ -917,7 +918,7 @@ public final class MainActivity extends ComponentActivity implements
     /** Stores the site's icon for history, once per host every couple of weeks. */
     private void maybeFetchFavicon() {
         String url = navigation != null ? navigation.currentUrl() : null;
-        if (!isWebUrl(url) || !isWebUrl(loadingDocumentUrl)) {
+        if (!AppLinks.isWebUrl(url) || !AppLinks.isWebUrl(loadingDocumentUrl)) {
             return;
         }
         String host = HistoryCardModel.host(url);
@@ -1266,7 +1267,7 @@ public final class MainActivity extends ComponentActivity implements
                     runOnUiThread(() -> handleHomeAction(uri));
                     return GeckoResult.deny();
                 }
-                if (isObsidianUri(request.uri)) {
+                if (AppLinks.isObsidianUri(request.uri)) {
                     handleSaveHandoff(
                             request.uri,
                             handoffContextForSession(source)
@@ -1285,9 +1286,9 @@ public final class MainActivity extends ComponentActivity implements
             ) {
                 if (isCurrentPageCallback(source, generation)
                         && url != null
-                        && isWebUrl(url)) {
+                        && AppLinks.isWebUrl(url)) {
                     String previousUrl = navigation.currentUrl();
-                    if (!sameSourceUrl(previousUrl, url)) {
+                    if (!Objects.equals(previousUrl, url)) {
                         pendingPopupContext = null;
                         if (popupSession != null || selectedSurface == Surface.CLIP) {
                             discardPopup();
@@ -1347,7 +1348,7 @@ public final class MainActivity extends ComponentActivity implements
             @Override
             public void onPageStart(GeckoSession source, String url) {
                 Log.d(TAG, "Page start gen=" + generation + " current=" + isCurrentPageCallback(source, generation) + " " + (url != null && url.startsWith("data:") ? "data:…" : url));
-                if (isCurrentPageCallback(source, generation) && isAppLink(url)) {
+                if (isCurrentPageCallback(source, generation) && AppLinks.isAppLink(url)) {
                     interceptedLoadGeneration = generation;
                     return;
                 }
@@ -1362,7 +1363,7 @@ public final class MainActivity extends ComponentActivity implements
                         discardPopup();
                     }
                     navigation.onPageStarted(generation);
-                    if (isWebUrl(url)) {
+                    if (AppLinks.isWebUrl(url)) {
                         navigation.updateCurrentUrl(generation, url);
                     }
                     sessionClipContexts.put(
@@ -1370,7 +1371,7 @@ public final class MainActivity extends ComponentActivity implements
                             new ClipContext(
                                     currentHistoryEntryId,
                                     generation,
-                                    isWebUrl(url) ? url : navigation.currentUrl(),
+                                    AppLinks.isWebUrl(url) ? url : navigation.currentUrl(),
                                     documentRevision
                             )
                     );
@@ -1722,7 +1723,7 @@ public final class MainActivity extends ComponentActivity implements
         } else if (Intent.ACTION_VIEW.equals(intent.getAction())
                 && intent.getData() != null) {
             String candidate = intent.getData().toString();
-            if (isWebUrl(candidate)) {
+            if (AppLinks.isWebUrl(candidate)) {
                 url = candidate;
                 historyOrigin = Origin.VIEW;
             }
@@ -1862,7 +1863,7 @@ public final class MainActivity extends ComponentActivity implements
             }
             // Drop an abandoned edit, like a browser restores the page URL.
             String current = navigation != null ? navigation.currentUrl() : null;
-            setAddressText(isWebUrl(current) ? current : "");
+            setAddressText(AppLinks.isWebUrl(current) ? current : "");
         }
     }
 
@@ -1947,7 +1948,7 @@ public final class MainActivity extends ComponentActivity implements
 
     private void refreshCurrentPage() {
         String currentUrl = navigation.currentUrl();
-        if (!isWebUrl(currentUrl)) {
+        if (!AppLinks.isWebUrl(currentUrl)) {
             finishPageRefresh();
             showStartPage();
             return;
@@ -1974,7 +1975,7 @@ public final class MainActivity extends ComponentActivity implements
         PageLoadRequest.HistoryBinding historyBinding = request.resolveHistory(
                 currentHistoryEntryId,
                 currentPageTitle,
-                isWebUrl(url),
+                AppLinks.isWebUrl(url),
                 this::recordHistoryReceipt
         );
         currentHistoryEntryId = historyBinding.entryId();
@@ -2136,7 +2137,7 @@ public final class MainActivity extends ComponentActivity implements
         boolean canPullRefresh = websiteSelected
                 && !overlayVisible
                 && navigation != null
-                && isWebUrl(navigation.currentUrl())
+                && AppLinks.isWebUrl(navigation.currentUrl())
                 && (stateCard.getVisibility() != View.VISIBLE
                 || pageRefresh.isRefreshing());
         pageRefresh.setEnabled(canPullRefresh);
@@ -2493,7 +2494,7 @@ public final class MainActivity extends ComponentActivity implements
 
     private void openHistoryPage(ClipHistoryEntry entry) {
         PageLoadRequest request = PageLoadRequest.reopenHistory(entry);
-        if (!isWebUrl(request.url())) {
+        if (!AppLinks.isWebUrl(request.url())) {
             return;
         }
         setAddressText(request.url());
@@ -2584,7 +2585,7 @@ public final class MainActivity extends ComponentActivity implements
             GeckoSession session,
         WebExtension.UpdateTabDetails details
     ) {
-        if (details.url != null && isObsidianUri(details.url)) {
+        if (details.url != null && AppLinks.isObsidianUri(details.url)) {
             ClipContext handoffContext = handoffContextForSession(session);
             handleSaveHandoff(details.url, handoffContext);
             return GeckoResult.deny();
@@ -2730,7 +2731,7 @@ public final class MainActivity extends ComponentActivity implements
             // Tear down the overlay deterministically in this UI turn. The
             // previous delayed View callback raced the Activity pause and
             // could leave a dead full-screen Gecko surface on return.
-            if (contextMatches(popupContext, activePopupContext)) {
+            if (Objects.equals(popupContext, activePopupContext)) {
                 discardPopup();
             }
             if (isCurrentContext) {
@@ -2818,7 +2819,7 @@ public final class MainActivity extends ComponentActivity implements
             return null;
         }
         String currentUrl = navigation.currentUrl();
-        if (context != null && !sameSourceUrl(context.sourceUrl, currentUrl)) {
+        if (context != null && !Objects.equals(context.sourceUrl, currentUrl)) {
             return null;
         }
         if (context.documentRevision != documentRevision) {
@@ -2859,7 +2860,7 @@ public final class MainActivity extends ComponentActivity implements
         // Fork a fresh attempt so every Add-to-Obsidian action gets its own
         // callback ID and exact resulting note target.
         String url = navigation.currentUrl();
-        if (!isWebUrl(url)) {
+        if (!AppLinks.isWebUrl(url)) {
             return null;
         }
         currentHistoryEntryId = recordHistoryReceipt(Origin.VIEW, url);
@@ -2898,42 +2899,20 @@ public final class MainActivity extends ComponentActivity implements
     }
 
     private boolean isCurrentClipContext(ClipContext context) {
-        if (context == null
-                || !navigation.isCurrent(context.navigationGeneration)
-                || !sameSourceUrl(context.sourceUrl, navigation.currentUrl())
-                || context.documentRevision != documentRevision) {
-            return false;
-        }
-        if (context.historyEntryId == null) {
-            return currentHistoryEntryId == null;
-        }
-        return context.historyEntryId.equals(currentHistoryEntryId);
+        return context != null && context.isCurrentAttempt(
+                navigation.isCurrent(context.navigationGeneration),
+                navigation.currentUrl(),
+                documentRevision,
+                currentHistoryEntryId
+        );
     }
 
     private boolean isCurrentDocumentContext(ClipContext context) {
-        return context != null
-                && navigation.isCurrent(context.navigationGeneration)
-                && sameSourceUrl(context.sourceUrl, navigation.currentUrl())
-                && context.documentRevision == documentRevision;
-    }
-
-    private static boolean contextMatches(ClipContext left, ClipContext right) {
-        if (left == null || right == null) {
-            return left == right;
-        }
-        if (left.navigationGeneration != right.navigationGeneration) {
-            return false;
-        }
-        if (!sameSourceUrl(left.sourceUrl, right.sourceUrl)) {
-            return false;
-        }
-        if (left.documentRevision != right.documentRevision) {
-            return false;
-        }
-        if (left.historyEntryId == null) {
-            return right.historyEntryId == null;
-        }
-        return left.historyEntryId.equals(right.historyEntryId);
+        return context != null && context.isSameDocument(
+                navigation.isCurrent(context.navigationGeneration),
+                navigation.currentUrl(),
+                documentRevision
+        );
     }
 
     private void navigateBack() {
@@ -3012,51 +2991,6 @@ public final class MainActivity extends ComponentActivity implements
 
     private void setStatus(String message, int colorResource) {
         Log.d(TAG, message);
-    }
-
-    /** Links the app handles itself and denies to Gecko. */
-    private static boolean isAppLink(String url) {
-        return url != null
-                && (url.startsWith(HomePage.SCHEME) || isObsidianUri(url));
-    }
-
-    private static boolean isObsidianUri(String url) {
-        return url != null
-                && url.toLowerCase(Locale.ROOT).startsWith("obsidian:");
-    }
-
-    private static boolean isWebUrl(String url) {
-        if (url == null) {
-            return false;
-        }
-        String lower = url.toLowerCase(Locale.ROOT);
-        return lower.startsWith("http://") || lower.startsWith("https://");
-    }
-
-    private static boolean sameSourceUrl(String left, String right) {
-        if (left == null || right == null) {
-            return left == right;
-        }
-        return left.equals(right);
-    }
-
-    private static final class ClipContext {
-        private final String historyEntryId;
-        private final long navigationGeneration;
-        private final String sourceUrl;
-        private final long documentRevision;
-
-        private ClipContext(
-                String historyEntryId,
-                long navigationGeneration,
-                String sourceUrl,
-                long documentRevision
-        ) {
-            this.historyEntryId = historyEntryId;
-            this.navigationGeneration = navigationGeneration;
-            this.sourceUrl = sourceUrl;
-            this.documentRevision = documentRevision;
-        }
     }
 
     private int dp(int value) {
