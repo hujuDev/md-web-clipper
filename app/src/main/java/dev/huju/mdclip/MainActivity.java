@@ -43,7 +43,6 @@ import org.mozilla.geckoview.WebResponse;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.WeakHashMap;
@@ -138,6 +137,7 @@ public final class MainActivity extends ComponentActivity implements
     /** Generation the "open in reading view" setting already switched, else -1. */
     private long autoReaderGeneration = -1;
     private FaviconStore favicons;
+    private HomeScreen homeScreen;
     private SettingsFileSync settingsFileSync;
     /** The followed file while a new one is being written; released once that worked. */
     private final StorageAccessController storageAccess =
@@ -306,6 +306,7 @@ public final class MainActivity extends ComponentActivity implements
                     }
                 });
         favicons = new FaviconStore(this);
+        homeScreen = new HomeScreen(this, historyRepository, notePresence, favicons);
         settingsFileSync = new SettingsFileSync(this, clipperBridge::importSettings,
                 clipperBridge::exportSettings,
                 new SettingsFileSync.Listener() {
@@ -1795,71 +1796,13 @@ public final class MainActivity extends ComponentActivity implements
         currentHistoryEntryId = null;
         currentPageTitle = null;
         setAddressText("");
-        HomePage.Theme theme = new HomePage.Theme(
-                hexColor(R.color.clipper_background),
-                hexColor(R.color.clipper_surface_muted),
-                hexColor(R.color.clipper_text),
-                hexColor(R.color.clipper_text_muted),
-                hexColor(R.color.clipper_border),
-                hexColor(R.color.clipper_primary),
-                hexColor(R.color.clipper_on_primary)
-        );
-        String html = HomePage.html(theme, recentForHome());
-        loadPage(PageLoadRequest.preserve(
-                "data:text/html;charset=utf-8," + Uri.encode(html),
-                false
-        ));
+        loadPage(PageLoadRequest.preserve(homeScreen.dataUrl(), false));
     }
 
     /** Shows the home page with the latest clip, closing any panel on top. */
     private void goHome() {
         selectWebsiteSurface();
         showStartPage();
-    }
-
-    private static final int HOME_RECENT_ROWS = 10;
-
-    private List<HomePage.Item> recentForHome() {
-        List<HomePage.Item> items = new ArrayList<>();
-        long now = System.currentTimeMillis();
-        for (HistoryCardModel.Row row : HistoryCardModel.rows(historyRepository.entries())) {
-            if (items.size() == HOME_RECENT_ROWS) {
-                break;
-            }
-            ClipHistoryEntry entry = row.entry;
-            NotePresence presence = notePresence.presence(entry.id());
-            int[] status = HistoryPanel.status(entry, presence);
-            String host = HistoryCardModel.host(HistoryCardModel.displayUrl(entry));
-            String title = entry.title() != null && !entry.title().isBlank()
-                    ? entry.title()
-                    : host;
-            long time = HistoryCardModel.activityTime(entry);
-            boolean canOpenNote = presence.canOpenNote()
-                    && entry.openUri() != null
-                    && !entry.openUri().isBlank();
-            HomePage.Item item = new HomePage.Item(
-                    entry.id(),
-                    title,
-                    host,
-                    HistoryCardModel.initial(host),
-                    getString(status[0]),
-                    hexColor(status[1]),
-                    android.text.format.DateUtils.getRelativeTimeSpanString(
-                            time,
-                            now,
-                            android.text.format.DateUtils.MINUTE_IN_MILLIS,
-                            android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE
-                    ).toString(),
-                    canOpenNote
-            );
-            item.iconDataUri = favicons.dataUri(host);
-            items.add(item);
-        }
-        return items;
-    }
-
-    private String hexColor(int colorResource) {
-        return String.format(Locale.ROOT, "#%06X", 0xFFFFFF & getColor(colorResource));
     }
 
     /** Runs a button on the home page. Only the home page may send these. */
