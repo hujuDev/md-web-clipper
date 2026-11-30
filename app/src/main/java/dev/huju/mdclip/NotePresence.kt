@@ -1,13 +1,12 @@
-package dev.huju.mdclip;
+package dev.huju.mdclip
 
 /** Whether a clip's note currently exists in the vault, independent of delivery. */
-enum NotePresence {
+internal enum class NotePresence {
     UNKNOWN,
     PRESENT,
-    MISSING;
+    MISSING,
+    ;
 
     /** A note that is known to be gone cannot be opened; otherwise try. */
-    boolean canOpenNote() {
-        return this != MISSING;
-    }
+    fun canOpenNote(): Boolean = this != MISSING
 }
