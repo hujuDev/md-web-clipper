@@ -50,6 +50,8 @@ flowchart LR
     end
     subgraph browser
         Chrome[BrowserChrome]
+        ClipView[ClipViewController]
+        Page[PageState]
         Nav[ClipNavigationCoordinator]
         Files[FileTransferController]
         Home[HomeScreen / HomePage]
@@ -76,7 +78,8 @@ flowchart LR
 
     App --> Container
     Container --> Repo & Presence & Icons
-    Main --> Chrome & Nav & Files & Home & Prompts
+    Main --> Chrome & ClipView & Page & Nav & Files & Home & Prompts
+    ClipView --> Page
     Main --> Bridge & Handoff & Panel & SettingsPanel & Sync & Storage
     Handoff --> Target & Presence & Repo
     Callback --> Repo
@@ -85,8 +88,8 @@ flowchart LR
 
 | Package | Responsibility |
 | --- | --- |
-| root | `ClipperApplication` (one `GeckoRuntime` per process, created only in the main process), `AppContainer` (app-wide history, presence tracker, icon store and a shared thread pool), `MainActivity` (the Gecko sessions and the state tying a page, its clip view and its history entry together) and `ClipSavedCallbackActivity` (Obsidian's `x-success` callback). |
-| `browser` | The native chrome around the page, pull-to-refresh coordination with Gecko, the navigation/readiness state machine, page loads and their history behaviour, file inputs and downloads, web dialogs, the home page. |
+| root | `ClipperApplication` (one `GeckoRuntime` per process, created only in the main process), `AppContainer` (app-wide history, presence tracker, icon store and a shared thread pool), `MainActivity` (the page session, wiring the helpers to Gecko and the activity lifecycle) and `ClipSavedCallbackActivity` (Obsidian's `x-success` callback). |
+| `browser` | The native chrome around the page, the clip view (the clipper popup and the extension pages shown in its place), the current page's history binding and clip contexts, pull-to-refresh coordination with Gecko, the navigation/readiness state machine, page loads and their history behaviour, file inputs and downloads, web dialogs, the home page. |
 | `extension` | `ClipperBridge`: typed messages over the native port to the extension's Android bridge (`extension/android-bridge.ts`). |
 | `obsidian` | Obsidian URIs and callbacks, the save handoff, and checking clipped notes against the vault folder the user granted. |
 | `history` | The clip history model, its versioned persistence, the history screen and site icons. |

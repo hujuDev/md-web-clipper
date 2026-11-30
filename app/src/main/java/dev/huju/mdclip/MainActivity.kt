@@ -22,6 +22,8 @@ import dev.huju.mdclip.browser.AppLinks
 import dev.huju.mdclip.browser.BrowserChrome
 import dev.huju.mdclip.browser.ClipContext
 import dev.huju.mdclip.browser.ClipNavigationCoordinator
+import dev.huju.mdclip.browser.ClipViewController
+import dev.huju.mdclip.browser.ClipViewController.Surface
 import dev.huju.mdclip.browser.FileTransferController
 import dev.huju.mdclip.browser.HomePage
 import dev.huju.mdclip.browser.HomeScreen
@@ -61,9 +63,9 @@ import org.mozilla.geckoview.WebResponse
  * The browser: one page session showing the shared or typed page, the bundled
  * Web Clipper's popup layered on top as the clip view, and native history and
  * settings panels. Helpers own the separable jobs (see [BrowserChrome],
- * [ClipperBridge], [SaveHandoffController], [StorageAccessController],
- * [FileTransferController]); this class keeps the Gecko sessions and the
- * state that ties a page, its clip view and its history entry together.
+ * [ClipViewController], [PageState], [ClipperBridge], [SaveHandoffController],
+ * [StorageAccessController], [FileTransferController]); this class keeps the
+ * page session and wires the helpers to Gecko and the activity lifecycle.
  */
 class MainActivity :
     ComponentActivity(),
@@ -71,28 +73,13 @@ class MainActivity :
     WebExtension.TabDelegate,
     WebExtension.SessionTabDelegate {
 
-    private enum class Surface {
-        WEBSITE,
-        CLIP,
-    }
-
     private lateinit var runtime: GeckoRuntime
     private var pageSession: GeckoSession? = null
-    private var popupSession: GeckoSession? = null
-    private val detachedSessions = ArrayList<GeckoSession>()
+    private lateinit var clipView: ClipViewController
 
     private lateinit var chrome: BrowserChrome
     private lateinit var historyPanel: HistoryPanel
     private lateinit var settingsPanel: SettingsPanel
-
-    /** The popup shows an extension page (settings…) rather than the clipper. */
-    private var popupIsAuxiliary = false
-
-    /** That page was opened from the clip view, so closing it reopens the clipper. */
-    private var auxiliaryReturnsToClip = false
-
-    /** The extension page was opened from the app's Settings; back returns there. */
-    private var auxiliaryReturnsToSettings = false
 
     /** Native port to the clipper's background script (extension/android-bridge.ts). */
     private val clipperBridge: ClipperBridge = ClipperBridge(
@@ -180,8 +167,6 @@ class MainActivity :
      * failed stop for it; neither is a page load.
      */
     private var interceptedLoadGeneration = -1L
-    private var pendingPopupContext: ClipContext? = null
-    private var activePopupContext: ClipContext? = null
     private val sessionClipContexts: MutableMap<GeckoSession, ClipContext> =
         Collections.synchronizedMap(WeakHashMap())
     private var canGoBack = false
@@ -190,7 +175,6 @@ class MainActivity :
     private var pageLoading = false
     private var activityStarted = false
     private val uiHandler = Handler(Looper.getMainLooper())
-    private var selectedSurface = Surface.WEBSITE
     private var refreshGeneration = -1L
     private var destroying = false
 
@@ -254,6 +238,7 @@ class MainActivity :
         }
 
         buildUi()
+        clipView = ClipViewController(chrome, page, uiHandler, ClipViewHost())
 
         installBundledExtension()
         val restoredUrl = savedInstanceState?.getString(STATE_CURRENT_URL)
@@ -292,7 +277,7 @@ class MainActivity :
         navigation.onHostStarted()
         ensurePageSessionReady()
         restorePendingRepaint()
-        setPopupSessionActive(isClipSurfaceVisible())
+        clipView.setSessionActive(clipView.isVisible())
         maybeAutoOpenClipper()
     }
 
@@ -301,7 +286,7 @@ class MainActivity :
         settingsFileSync.check()
         ensurePageSessionReady()
         restorePendingRepaint()
-        setPopupSessionActive(isClipSurfaceVisible())
+        clipView.setSessionActive(clipView.isVisible())
         saveHandoff.onResume()
         if (historyPanel.isVisible) {
             renderHistory()
@@ -319,7 +304,7 @@ class MainActivity :
         activityStarted = false
         navigation.onHostStopped()
         setPageSessionActive(false)
-        setPopupSessionActive(false)
+        clipView.setSessionActive(false)
         super.onStop()
     }
 
@@ -328,7 +313,7 @@ class MainActivity :
         setIntent(intent)
         hideHistory()
         hideSettings()
-        discardPopup()
+        clipView.discard()
         handleIntent(intent)
     }
 
@@ -344,16 +329,12 @@ class MainActivity :
             it.setMessageDelegate(null, ClipperBridge.NATIVE_APP)
         }
         clipperBridge.close()
-        discardPopup()
+        if (::clipView.isInitialized) {
+            clipView.destroy()
+        }
         if (::chrome.isInitialized) {
             chrome.pageView.releaseSession()
         }
-        for (session in detachedSessions) {
-            if (session.isOpen) {
-                session.close()
-            }
-        }
-        detachedSessions.clear()
         pageSession?.takeIf { it.isOpen }?.close()
         super.onDestroy()
     }
@@ -420,7 +401,7 @@ class MainActivity :
 
     /** Reader and Highlight act on the page, so they also bring it back into view. */
     private fun sendPageTool(command: () -> Unit) {
-        if (selectedSurface != Surface.WEBSITE) {
+        if (clipView.surface != Surface.WEBSITE) {
             selectWebsiteSurface()
         }
         command()
@@ -483,29 +464,11 @@ class MainActivity :
         }
     }
 
-    private fun setPopupAuxiliary(auxiliary: Boolean, returnsToClip: Boolean) {
-        popupIsAuxiliary = auxiliary
-        auxiliaryReturnsToClip = auxiliary && returnsToClip
-        if (!auxiliary) {
-            auxiliaryReturnsToSettings = false
-        }
-        if (::chrome.isInitialized) {
-            chrome.popupHeader.title.setText(
-                when {
-                    auxiliaryReturnsToSettings -> R.string.popup_back_to_settings
-                    auxiliaryReturnsToClip -> R.string.popup_back_to_clipper
-                    else -> R.string.action_back
-                },
-            )
-            chrome.popupHeader.view.visibility = if (auxiliary) View.VISIBLE else View.GONE
-        }
-    }
-
     /** Leaves an extension page; back to a fresh clipper if it came from one. */
     private fun closeAuxiliaryPopup() {
-        val reopenClipper = auxiliaryReturnsToClip
-        val reopenSettings = auxiliaryReturnsToSettings
-        discardPopup()
+        val reopenClipper = clipView.auxiliaryReturnsToClip
+        val reopenSettings = clipView.auxiliaryReturnsToSettings
+        clipView.discard()
         // tabs.create made the extension page Gecko's active tab. Hand that
         // back to the page, or the clipper has no tab to clip and the page
         // stays inactive (frozen).
@@ -548,7 +511,7 @@ class MainActivity :
 
         override fun onCloseRequest(session: GeckoSession) {
             if (!isPrimaryPage) {
-                runOnUiThread { dismissAuxiliarySession(session) }
+                runOnUiThread { clipView.dismiss(session) }
             }
         }
 
@@ -608,7 +571,7 @@ class MainActivity :
             if (uri == SHOW_PAGE_URI) {
                 // The clipper's reader and highlighter buttons ask to show
                 // the page (see extension/android-source-loader.cjs).
-                if (session === popupSession) {
+                if (clipView.isPopupSession(session)) {
                     runOnUiThread { selectWebsiteSurface() }
                 }
                 return GeckoResult.deny()
@@ -632,9 +595,9 @@ class MainActivity :
         ) {
             if (isCurrentPageCallback(session, generation) && url != null && AppLinks.isWebUrl(url)) {
                 if (navigation.currentUrl() != url) {
-                    pendingPopupContext = null
-                    if (popupSession != null || selectedSurface == Surface.CLIP) {
-                        discardPopup()
+                    clipView.pendingContext = null
+                    if (clipView.hasSession || clipView.surface == Surface.CLIP) {
+                        clipView.discard()
                     }
                 }
                 setAddressText(url)
@@ -658,7 +621,7 @@ class MainActivity :
         }
 
         override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> =
-            GeckoResult.fromValue(createPendingPopupSession(contextForSession(session)))
+            GeckoResult.fromValue(clipView.createPendingSession(contextForSession(session)))
     }
 
     private inner class PageProgressDelegate(private val generation: Long) : GeckoSession.ProgressDelegate {
@@ -678,8 +641,8 @@ class MainActivity :
             interceptedLoadGeneration = -1
             loadingDocumentUrl = url
             page.startDocument()
-            if (popupSession != null || pendingPopupContext != null || selectedSurface == Surface.CLIP) {
-                discardPopup()
+            if (clipView.hasSession || clipView.pendingContext != null || clipView.surface == Surface.CLIP) {
+                clipView.discard()
             }
             navigation.onPageStarted(generation)
             if (AppLinks.isWebUrl(url)) {
@@ -751,7 +714,7 @@ class MainActivity :
                 return@runOnUiThread
             }
             if (!isPrimaryPage) {
-                dismissAuxiliarySession(source)
+                clipView.dismiss(source)
                 setStatus("Clipper panel $reason · tap Clip to reopen")
                 return@runOnUiThread
             }
@@ -770,60 +733,6 @@ class MainActivity :
                 recoverPageSession()
             }
         }
-    }
-
-    private fun dismissAuxiliarySession(session: GeckoSession) {
-        if (session === popupSession || chrome.popupView.session === session) {
-            discardPopup()
-            return
-        }
-        detachedSessions.remove(session)
-        if (session.isOpen) {
-            session.close()
-        }
-    }
-
-    /**
-     * A session for GeckoView to open itself (tabs.create, window.open).
-     * GeckoView requires it unopened, and fails the request otherwise
-     * ("tabs.create is not supported"). Shown in the popup once Gecko has
-     * opened it.
-     */
-    private fun createPendingPopupSession(clipContext: ClipContext?): GeckoSession {
-        val session = createSession(false, -1, clipContext, open = false)
-        detachedSessions.add(session)
-        showPopupSessionWhenOpen(session, 0)
-        return session
-    }
-
-    private fun showPopupSessionWhenOpen(session: GeckoSession, attempt: Int) {
-        uiHandler.postDelayed({
-            if (destroying || !detachedSessions.contains(session)) {
-                return@postDelayed
-            }
-            when {
-                session.isOpen -> {
-                    if (clipperExtension != null) {
-                        registerSessionDelegates(session)
-                    }
-                    showSessionInPopup(session)
-                }
-                attempt < 100 -> showPopupSessionWhenOpen(session, attempt + 1)
-                else -> {
-                    Log.w(LOG_TAG, "A new tab was never opened by Gecko")
-                    detachedSessions.remove(session)
-                }
-            }
-        }, 30)
-    }
-
-    private fun createDetachedSession(clipContext: ClipContext?): GeckoSession {
-        val session = createSession(false, -1, clipContext)
-        detachedSessions.add(session)
-        if (clipperExtension != null) {
-            registerSessionDelegates(session)
-        }
-        return session
     }
 
     private fun replacePageSession(generation: Long, clipContext: ClipContext): GeckoSession {
@@ -879,7 +788,7 @@ class MainActivity :
 
     private fun recoverPageSession() {
         finishPageRefresh()
-        discardPopup()
+        clipView.discard()
         val url = navigation.currentUrl()
         if (url.isNullOrBlank()) {
             showStartPage()
@@ -902,13 +811,6 @@ class MainActivity :
         val session = pageSession?.takeIf { it.isOpen } ?: return
         session.setActive(active)
         setTabActive(session, active)
-    }
-
-    private fun setPopupSessionActive(active: Boolean) {
-        // Rendering activity is separate from the WebExtension's logical
-        // active tab. The pageSession must remain the tab queried by the
-        // popup; otherwise it would try to clip its own moz-extension page.
-        popupSession?.takeIf { it.isOpen }?.setActive(active)
     }
 
     private fun setTabActive(session: GeckoSession, active: Boolean) {
@@ -1108,9 +1010,7 @@ class MainActivity :
         finishPageRefresh()
         hideHistory()
         hideSettings()
-        discardPopup()
-        pendingPopupContext = null
-        activePopupContext = null
+        clipView.discard()
         saveHandoff.reset()
         val historyBinding = request.resolveHistory(
             page.currentHistoryEntryId,
@@ -1171,8 +1071,8 @@ class MainActivity :
     private fun selectWebsiteSurface() {
         hideHistory()
         hideSettings()
-        selectedSurface = Surface.WEBSITE
-        setPopupSessionActive(false)
+        clipView.surface = Surface.WEBSITE
+        clipView.setSessionActive(false)
         updateClipButton()
         clipperBridge.requestState()
     }
@@ -1180,19 +1080,19 @@ class MainActivity :
     private fun openClipper() {
         hideHistory()
         hideSettings()
-        if (popupIsAuxiliary) {
+        if (clipView.isAuxiliary) {
             // The Clip button means the clipper, not a settings page left open.
-            discardPopup()
+            clipView.discard()
             setPageSessionActive(true)
         }
-        if (isPopupReady()) {
-            selectedSurface = Surface.CLIP
+        if (clipView.isReady()) {
+            clipView.surface = Surface.CLIP
             setStatus(getString(R.string.status_clipper_open))
             updateClipButton()
             return
         }
         if (pageSession?.isOpen != true) {
-            selectedSurface = Surface.WEBSITE
+            clipView.surface = Surface.WEBSITE
             setStatus(getString(R.string.status_restoring))
             updateClipButton()
             recoverPageSession()
@@ -1200,14 +1100,14 @@ class MainActivity :
         }
         val action = resolvedAction()
         if (!navigation.canClipManually() || action == null || !isActionEnabled(action)) {
-            selectedSurface = Surface.WEBSITE
+            clipView.surface = Surface.WEBSITE
             setStatus("Waiting for this page to finish preparing…")
             updateClipButton()
             return
         }
-        selectedSurface = Surface.CLIP
+        clipView.surface = Surface.CLIP
         setStatus("Opening clipper…")
-        pendingPopupContext = page.currentClipContext()
+        clipView.pendingContext = page.currentClipContext()
         saveHandoff.forgetLastHandoff()
         navigation.onClipperOpened()
         updateClipButton()
@@ -1230,26 +1130,26 @@ class MainActivity :
     }
 
     private fun updateClipButton() {
-        if (!::chrome.isInitialized) {
+        if (!::chrome.isInitialized || !::clipView.isInitialized) {
             return
         }
         val historyVisible = historyPanel.isVisible
         val settingsVisible = settingsPanel.isVisible
         val overlayVisible = historyVisible || settingsVisible
-        val popupReady = isPopupReady()
-        val clipVisible = selectedSurface == Surface.CLIP && popupReady && !overlayVisible
+        val popupReady = clipView.isReady()
+        val clipVisible = clipView.surface == Surface.CLIP && popupReady && !overlayVisible
         val canOpenClip = ::navigation.isInitialized &&
             navigation.canClipManually() &&
             isActionEnabled(resolvedAction())
 
         val popupContainer = chrome.popupContainer
         popupContainer.visibility = if (clipVisible) View.VISIBLE else View.GONE
-        setPopupSessionActive(activityStarted && clipVisible)
+        clipView.setSessionActive(activityStarted && clipVisible)
         if (clipVisible) {
             popupContainer.bringToFront()
         }
 
-        val websiteSelected = selectedSurface == Surface.WEBSITE
+        val websiteSelected = clipView.surface == Surface.WEBSITE
         chrome.styleSurfaceToggle(websiteSelected, !websiteSelected || popupReady || canOpenClip)
         updatePageTools()
         chrome.historyButton.isSelected = historyVisible
@@ -1271,17 +1171,6 @@ class MainActivity :
         chrome.stateCard.importantForAccessibility = accessibility(pageInView)
         popupContainer.importantForAccessibility = accessibility(clipVisible)
     }
-
-    private fun isPopupReady(): Boolean {
-        val session = popupSession ?: return false
-        return session.isOpen &&
-            ::chrome.isInitialized &&
-            chrome.popupView.session === session &&
-            page.isCurrentClipContext(activePopupContext)
-    }
-
-    private fun isClipSurfaceVisible(): Boolean =
-        selectedSurface == Surface.CLIP && isPopupReady() && chrome.popupContainer.isVisible
 
     override fun onBrowserAction(extension: WebExtension, session: GeckoSession?, action: WebExtension.Action) {
         rememberAction(session, action)
@@ -1305,112 +1194,15 @@ class MainActivity :
         maybeAutoOpenClipper()
     }
 
-    override fun onTogglePopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession>? {
-        if (isPopupReady()) {
-            selectedSurface = Surface.CLIP
-            updateClipButton()
-            return GeckoResult.fromValue(popupSession)
-        }
-        return createExtensionPopupSession()
-    }
+    override fun onTogglePopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession>? =
+        clipView.togglePopup()
 
-    override fun onOpenPopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession>? {
-        if (isPopupReady()) {
-            if (selectedSurface == Surface.CLIP) {
-                updateClipButton()
-            }
-            return GeckoResult.fromValue(popupSession)
-        }
-        return createExtensionPopupSession()
-    }
-
-    private fun createExtensionPopupSession(): GeckoResult<GeckoSession>? {
-        val popupContext = pendingPopupContext
-        if (popupContext == null) {
-            selectedSurface = Surface.WEBSITE
-            updateClipButton()
-            Log.d(LOG_TAG, "Ignoring popup callback without a current native request")
-            return null
-        }
-        pendingPopupContext = null
-        val showWhenReady = selectedSurface == Surface.CLIP
-        releasePopupSession()
-        val session = createSession(false, -1, popupContext)
-        popupSession = session
-        activePopupContext = popupContext
-        registerSessionDelegates(session)
-        attachSessionToPopup(session, showWhenReady)
-        if (showWhenReady) {
-            setStatus(getString(R.string.status_clipper_open))
-        }
-        return GeckoResult.fromValue(session)
-    }
-
-    /** Shows an extension page (settings, new tab) in place of the clipper. */
-    private fun showSessionInPopup(session: GeckoSession) {
-        val fromClip = auxiliaryReturnsToClip ||
-            (!popupIsAuxiliary && popupSession != null && selectedSurface == Surface.CLIP)
-        attachSessionToPopup(session, true)
-        setPopupAuxiliary(true, fromClip)
-    }
-
-    private fun attachSessionToPopup(session: GeckoSession, show: Boolean) {
-        if (show) {
-            hideHistory()
-        }
-        setPopupAuxiliary(false, false)
-        val sessionContext = sessionClipContexts[session]
-        val popupView = chrome.popupView
-        if (popupView.session !== session) {
-            val old = popupView.releaseSession()
-            if (old != null && old.isOpen) {
-                old.close()
-            }
-            popupView.setSession(session)
-        }
-        detachedSessions.remove(session)
-        popupSession = session
-        activePopupContext = sessionContext
-        popupView.coverUntilFirstPaint(getColor(R.color.clipper_surface))
-        if (show) {
-            selectedSurface = Surface.CLIP
-        }
-        updateClipButton()
-    }
-
-    private fun releasePopupSession() {
-        setPopupAuxiliary(false, false)
-        var released: GeckoSession? = null
-        if (::chrome.isInitialized) {
-            chrome.popupContainer.visibility = View.GONE
-            released = chrome.popupView.releaseSession()
-        }
-        if (released != null) {
-            detachedSessions.remove(released)
-            if (released.isOpen) {
-                released.setActive(false)
-                released.close()
-            }
-        }
-        val popup = popupSession
-        if (popup != null && popup !== released && popup.isOpen) {
-            popup.setActive(false)
-            popup.close()
-        }
-        popupSession = null
-        activePopupContext = null
-    }
-
-    private fun discardPopup() {
-        pendingPopupContext = null
-        releasePopupSession()
-        selectedSurface = Surface.WEBSITE
-        updateClipButton()
-    }
+    override fun onOpenPopup(extension: WebExtension, action: WebExtension.Action): GeckoResult<GeckoSession>? =
+        clipView.openPopup()
 
     override fun onNewTab(source: WebExtension, details: WebExtension.CreateTabDetails): GeckoResult<GeckoSession>? {
-        val clipContext = activePopupContext ?: page.currentClipContext()
-        return GeckoResult.fromValue(createPendingPopupSession(clipContext))
+        val clipContext = clipView.activeContext ?: page.currentClipContext()
+        return GeckoResult.fromValue(clipView.createPendingSession(clipContext))
     }
 
     override fun onOpenOptionsPage(source: WebExtension) {
@@ -1433,11 +1225,10 @@ class MainActivity :
             return
         }
         hideSettings()
-        val session = createDetachedSession(page.currentClipContext())
-        showSessionInPopup(session)
+        val session = clipView.createDetachedSession(page.currentClipContext())
+        clipView.showInPopup(session)
         if (fromAppSettings) {
-            auxiliaryReturnsToSettings = true
-            setPopupAuxiliary(true, false)
+            clipView.markReturnsToSettings()
         }
         session.loadUri(optionsUrl)
     }
@@ -1455,19 +1246,8 @@ class MainActivity :
         return GeckoResult.allow()
     }
 
-    override fun onCloseTab(source: WebExtension?, session: GeckoSession): GeckoResult<AllowOrDeny> {
-        if (session === popupSession) {
-            discardPopup()
-            return GeckoResult.allow()
-        }
-        if (detachedSessions.remove(session)) {
-            if (session.isOpen) {
-                session.close()
-            }
-            return GeckoResult.allow()
-        }
-        return GeckoResult.deny()
-    }
+    override fun onCloseTab(source: WebExtension?, session: GeckoSession): GeckoResult<AllowOrDeny> =
+        clipView.closeTab(session)
 
     // --- History and settings panels ----------------------------------------
 
@@ -1575,16 +1355,16 @@ class MainActivity :
         if (session === pageSession) {
             return page.currentClipContext()
         }
-        return activePopupContext
+        return clipView.activeContext
     }
 
     private fun handoffContextForSession(session: GeckoSession?): ClipContext? {
         // The extension updates the primary tab when saving, but the authority
         // for that navigation is the popup request that is still visible. A
-        // page reload clears activePopupContext, so a delayed old request
+        // page reload clears the popup's context, so a delayed old request
         // cannot be rebound to the page session's new document revision.
         if (session == null || session === pageSession) {
-            return activePopupContext
+            return clipView.activeContext
         }
         return contextForSession(session)
     }
@@ -1596,8 +1376,8 @@ class MainActivity :
         when {
             settingsPanel.isVisible -> if (!settingsPanel.navigateBack()) hideSettings()
             historyPanel.isVisible -> hideHistory()
-            selectedSurface == Surface.CLIP && popupIsAuxiliary -> closeAuxiliaryPopup()
-            selectedSurface == Surface.CLIP -> selectWebsiteSurface()
+            clipView.surface == Surface.CLIP && clipView.isAuxiliary -> closeAuxiliaryPopup()
+            clipView.surface == Surface.CLIP -> selectWebsiteSurface()
             session != null && session.isOpen && canGoBack -> session.goBack()
             else -> finish()
         }
@@ -1661,7 +1441,7 @@ class MainActivity :
         }
 
         override fun onSurfaceToggle() {
-            if (selectedSurface == Surface.WEBSITE) openClipper() else selectWebsiteSurface()
+            if (clipView.surface == Surface.WEBSITE) openClipper() else selectWebsiteSurface()
         }
 
         override fun onCloseAuxiliaryPopup() = closeAuxiliaryPopup()
@@ -1699,7 +1479,7 @@ class MainActivity :
     private inner class SettingsSyncListener : SettingsFileSync.Listener {
         override fun onSettingsApplied(fileName: String?) {
             // Reload an open clipper page so it shows the new templates.
-            popupSession?.takeIf { it.isOpen }?.reload()
+            clipView.reload()
             Toast.makeText(this@MainActivity, getString(R.string.settings_file_applied, fileName), Toast.LENGTH_SHORT)
                 .show()
         }
@@ -1722,8 +1502,26 @@ class MainActivity :
         }
     }
 
+    private inner class ClipViewHost : ClipViewController.Host {
+        override fun createSession(clipContext: ClipContext?, open: Boolean): GeckoSession =
+            createSession(false, -1, clipContext, open)
+
+        override fun registerSessionDelegates(session: GeckoSession) =
+            this@MainActivity.registerSessionDelegates(session)
+
+        override fun clipContextOf(session: GeckoSession): ClipContext? = sessionClipContexts[session]
+
+        override fun isDestroying(): Boolean = destroying
+
+        override fun hideHistory() = this@MainActivity.hideHistory()
+
+        override fun showStatus(messageResource: Int) = setStatus(getString(messageResource))
+
+        override fun onClipViewChanged() = updateClipButton()
+    }
+
     private inner class SaveHandoffHost : SaveHandoffController.Host {
-        override fun activePopupContext(): ClipContext? = activePopupContext
+        override fun activePopupContext(): ClipContext? = clipView.activeContext
 
         override fun resolveHandoffContext(popupContext: ClipContext?): ClipContext? =
             page.resolveHandoffContext(popupContext)
@@ -1737,14 +1535,14 @@ class MainActivity :
             // Tear down the overlay deterministically in this UI turn. A
             // delayed View callback raced the Activity pause and could leave
             // a dead full-screen Gecko surface on return.
-            if (popupContext == activePopupContext) {
-                discardPopup()
+            if (popupContext == clipView.activeContext) {
+                clipView.discard()
             }
         }
 
         override fun onNoteOpened() = navigation.onExternalActivityLaunched()
 
-        override fun onReturnedFromHandoff() = discardPopup()
+        override fun onReturnedFromHandoff() = clipView.discard()
 
         override fun currentHistoryEntryId(): String? = page.currentHistoryEntryId
 
