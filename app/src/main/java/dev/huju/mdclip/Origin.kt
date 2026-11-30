@@ -1,8 +1,8 @@
-package dev.huju.mdclip;
+package dev.huju.mdclip
 
 /** Describes how a URL entered Markdown Web Clipper. */
-public enum Origin {
+enum class Origin {
     SHARE,
     VIEW,
-    TYPED
+    TYPED,
 }

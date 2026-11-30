@@ -34,7 +34,7 @@ android {
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
             signingConfig = signingConfigs.findByName("release")
         }
@@ -56,7 +56,7 @@ android {
                 "META-INF/LICENSE",
                 "META-INF/LICENSE.txt",
                 "META-INF/NOTICE",
-                "META-INF/NOTICE.txt"
+                "META-INF/NOTICE.txt",
             )
         }
     }
@@ -90,7 +90,7 @@ dependencies {
 }
 
 val bundledExtension = layout.projectDirectory.dir(
-    "src/main/assets/extensions/md-clip"
+    "src/main/assets/extensions/md-clip",
 )
 
 tasks.named("preBuild") {
