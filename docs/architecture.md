@@ -117,3 +117,9 @@ flowchart LR
   and schedulers, covered by JVM unit tests. Android and Gecko glue stays thin.
 - **No content in history.** History stores URLs, titles and content-free note
   targets, never the clipped Markdown, and is excluded from backups.
+
+## Project identifiers
+
+The launcher label is **Web Clipper**, the application ID `dev.huju.mdclip`
+and the bundled extension's ID `md-clip@huju.dev` (both since 0.6.0). Changing
+either breaks in-place upgrades.

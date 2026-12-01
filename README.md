@@ -11,13 +11,9 @@ extension.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Built with AI: Claude Code](https://img.shields.io/badge/built%20with%20AI-Claude%20Code-D97757)](#built-with-ai)
 
-<table align="center">
-  <tr>
-    <td align="center" width="33%"><img src="docs/images/share-reddit.png" alt="Sharing a Reddit post"><br><sub><b>1.</b> Share from any app</sub></td>
-    <td align="center" width="33%"><img src="docs/images/share-sheet.png" alt="Android share sheet with Markdown Web Clipper"><br><sub><b>2.</b> Pick Web Clipper</sub></td>
-    <td align="center" width="33%"><img src="docs/images/clip-view.png" alt="The clip view for the shared Reddit post, ready to add to Obsidian"><br><sub><b>3.</b> Add to Obsidian</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/how-it-works.svg" width="100%" alt="Share a link from YouTube, Reddit, a browser or any other app to Web Clipper. The page loads in GeckoView, the Obsidian Web Clipper extension turns it into a note, and Add to Obsidian hands it to the Obsidian app. The app marks the clip as saved when Obsidian confirms it or the note appears in the vault.">
+</p>
 
 The official Obsidian Web Clipper is a browser extension. On Android only
 Firefox runs it, and there its reading view and highlighter don't work. This
@@ -63,6 +59,14 @@ as they do on the desktop.
 
 <table align="center">
   <tr>
+    <td align="center" width="33%"><img src="docs/images/share-reddit.png" alt="Sharing a Reddit post"><br><sub><b>1.</b> Share from any app</sub></td>
+    <td align="center" width="33%"><img src="docs/images/share-sheet.png" alt="Android share sheet with Markdown Web Clipper"><br><sub><b>2.</b> Pick Web Clipper</sub></td>
+    <td align="center" width="33%"><img src="docs/images/clip-view.png" alt="The clip view for the shared Reddit post, ready to add to Obsidian"><br><sub><b>3.</b> Add to Obsidian</sub></td>
+  </tr>
+</table>
+
+<table align="center">
+  <tr>
     <td align="center"><img src="docs/images/page.png" width="320" alt="A Wikipedia article in the app"><br><sub>The page</sub></td>
     <td align="center"><img src="docs/images/reader.png" width="320" alt="The same article in Reader, with a highlighted paragraph"><br><sub>Reader, with a highlight</sub></td>
   </tr>
@@ -77,10 +81,6 @@ as they do on the desktop.
 </table>
 
 ## How it works
-
-<p align="center">
-  <img src="docs/images/how-it-works.svg" width="100%" alt="Share a link from YouTube, Reddit, a browser or any other app to Web Clipper. The page loads in GeckoView, the Obsidian Web Clipper extension turns it into a note, and Add to Obsidian hands it to the Obsidian app. The app marks the clip as saved when Obsidian confirms it or the note appears in the vault.">
-</p>
 
 The extension is built from a pinned
 [upstream submodule](https://github.com/obsidianmd/obsidian-clipper) at build
@@ -161,20 +161,13 @@ second share delivered to the running app, keeping logs under `diagnostics/`.
 - Notes renamed or moved in Obsidian can't be opened from history any more;
   with a vault folder granted, history shows them as removed.
 
-## Project identifiers
-
-The launcher label is **Web Clipper**, the application ID `dev.huju.mdclip`
-and the bundled extension's ID `md-clip@huju.dev` (both since 0.6.0). Changing
-either breaks in-place upgrades.
-
 ## Built with AI
 
 This app was developed with [Claude Code](https://claude.com/claude-code),
-Anthropic's AI coding agent. huju designed the features, directed the work,
-reviewed the changes and tested every version on real phones; most of the
-code, tests and documentation were written by Claude under that direction.
-Commits Claude co-wrote carry a `Co-Authored-By: Claude` trailer, so the
-history shows which changes they are.
+Anthropic's AI coding agent. The features were designed, the work was
+directed, the changes were reviewed and every version was tested on real
+phones. Most of the code, tests and documentation were written by
+Claude under that direction.
 
 ## Credits and license
 
