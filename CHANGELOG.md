@@ -4,18 +4,21 @@ All notable changes to Markdown Web Clipper. Versions follow
 [semantic versioning](https://semver.org/); dates are when the version was
 built.
 
-## Unreleased
+## 0.13.0 — 2026-12-01
 
-Preparing the project for its public release. The app behaves as in 0.12.0.
+The first public release. The app behaves as in 0.12.0; the work is under the
+hood.
 
 ### Changed
 
 - The app is now written entirely in Kotlin (was Java), organised into feature
   packages (`browser`, `extension`, `history`, `obsidian`, `settings`).
 - `MainActivity` (about 3,500 lines) was split into focused components:
-  `BrowserChrome`, `ClipperBridge` with typed messages, `SaveHandoffController`,
-  `StorageAccessController`, `FileTransferController`, `HomeScreen` and
-  `PageMenu`.
+  `PageSessionController` (the page's Gecko session and its callbacks),
+  `ClipViewController` (the clipper popup), `PageState` (the page's history
+  binding and clip contexts), `BrowserChrome`, `ClipperBridge` with typed
+  messages, `SaveHandoffController`, `StorageAccessController`,
+  `FileTransferController`, `HomeScreen` and `PageMenu`.
 - App-wide objects live in an `AppContainer` with one shared, bounded thread
   pool. This replaces per-activity executors that were never shut down.
 - Downloads stream through a cache file instead of a 20 MB in-memory buffer,
@@ -29,8 +32,8 @@ Preparing the project for its public release. The app behaves as in 0.12.0.
 
 - GitHub Actions: build, lint and tests on every push and pull request;
   signed release APKs for version tags. Dependabot.
-- Unit tests for clip contexts, the clipper message protocol and the serial
-  executor (140 tests in total).
+- Unit tests for clip contexts, page state, the clipper message protocol and
+  the serial executor (149 tests in total).
 - MIT license, architecture documentation, contribution and security guides.
 
 ### Fixed
