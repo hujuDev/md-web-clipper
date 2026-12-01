@@ -15,25 +15,23 @@ extension.
   <img src="docs/images/how-it-works.svg" width="100%" alt="Share a link from YouTube, Reddit, a browser or any other app to Web Clipper. The page loads in GeckoView, the Obsidian Web Clipper extension turns it into a note, and Add to Obsidian hands it to the Obsidian app. The app marks the clip as saved when Obsidian confirms it or the note appears in the vault.">
 </p>
 
-The official Obsidian Web Clipper is a browser extension. On Android only
-Firefox runs it, and there its reading view and highlighter don't work. This
-app runs the real extension inside
-[GeckoView](https://mozilla.github.io/geckoview/), Firefox's browser engine for
-Android apps, and hands its save links to the Obsidian app. Nothing is
-reimplemented: templates, the interpreter and the extension's settings behave
-as they do on the desktop.
+Clipping on Android is finicky. It depends on the Web Clipper extension in
+Firefox, so clipping from any other browser or app means a lot of taps, and
+even then Reader and Highlight don't work. I built this app to make it one
+share away.
 
 > Unofficial. Not affiliated with or endorsed by Obsidian.
 
 ## Features
 
-- **Share to clip.** Share a link from any app, or paste one. The page loads
-  in [GeckoView](https://mozilla.github.io/geckoview/) and the clip view opens
-  on its own.
+- **Share from any app.** Browser, YouTube, Reddit or anything else with a
+  share button: pick *Web Clipper* and the clip view opens on its own. You can
+  also paste a link.
 - **The full clipper.** Templates, properties and the interpreter, straight
   from the official
   [Obsidian Web Clipper](https://github.com/obsidianmd/obsidian-clipper)
-  extension.
+  extension, running in [GeckoView](https://mozilla.github.io/geckoview/),
+  Firefox's engine for Android apps. Nothing is reimplemented.
 - **Reader and Highlight that work.** The clipper's reading view and
   highlighter don't work in the extension on Firefox for Android. Here they
   do, one tap away below the page: read a cleaned-up article, highlight
