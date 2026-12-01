@@ -1,8 +1,9 @@
 # Markdown Web Clipper
 
-**The Obsidian Web Clipper, on Android.** Share any link to *Web Clipper* and
-clip the page into your Obsidian vault as Markdown, with the same templates,
-properties, highlighter and reading view as the browser extension.
+**The unofficial native Obsidian Web Clipper app, on Android.** Share any link
+to *Web Clipper* and clip the page into your Obsidian vault as Markdown, with
+the same templates, properties, highlighter and reading view as the browser
+extension.
 
 [![Build](https://github.com/hujuDev/md-web-clipper/actions/workflows/build.yml/badge.svg)](https://github.com/hujuDev/md-web-clipper/actions/workflows/build.yml)
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84)
@@ -10,16 +11,17 @@ properties, highlighter and reading view as the browser extension.
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Built with AI: Claude Code](https://img.shields.io/badge/built%20with%20AI-Claude%20Code-D97757)](#built-with-ai)
 
-<p align="center">
-  <img src="docs/images/home.png" width="19%" alt="Home screen with recent clips">
-  <img src="docs/images/clip-view.png" width="19%" alt="The Web Clipper's clip view for a Wikipedia article">
-  <img src="docs/images/reading-view.png" width="19%" alt="Reading view with the Reader, Highlight and Clip buttons">
-  <img src="docs/images/history.png" width="19%" alt="History with sent and saved clips">
-  <img src="docs/images/settings.png" width="19%" alt="Settings">
-</p>
+<table align="center">
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/share-reddit.png" alt="Sharing a Reddit post"><br><sub><b>1.</b> Share from any app</sub></td>
+    <td align="center" width="33%"><img src="docs/images/share-sheet.png" alt="Android share sheet with Markdown Web Clipper"><br><sub><b>2.</b> Pick Web Clipper</sub></td>
+    <td align="center" width="33%"><img src="docs/images/clip-view.png" alt="The clip view for the shared Reddit post, ready to add to Obsidian"><br><sub><b>3.</b> Add to Obsidian</sub></td>
+  </tr>
+</table>
 
-The official Obsidian Web Clipper is a desktop browser extension, and mobile
-browsers don't run it. This app runs the real extension inside
+The official Obsidian Web Clipper is a browser extension. On Android only
+Firefox runs it, and there its reading view and highlighter don't work. This
+app runs the real extension inside
 [GeckoView](https://mozilla.github.io/geckoview/), Firefox's browser engine for
 Android apps, and hands its save links to the Obsidian app. Nothing is
 reimplemented: templates, the interpreter and the extension's settings behave
@@ -32,10 +34,14 @@ as they do on the desktop.
 - **Share to clip.** Share a link from any app, or paste one. The page loads
   in [GeckoView](https://mozilla.github.io/geckoview/) and the clip view opens
   on its own.
-- **The full clipper.** Templates, properties, the highlighter and the reading
-  view, straight from the official
+- **The full clipper.** Templates, properties and the interpreter, straight
+  from the official
   [Obsidian Web Clipper](https://github.com/obsidianmd/obsidian-clipper)
   extension.
+- **Reader and Highlight that work.** The clipper's reading view and
+  highlighter don't work in the extension on Firefox for Android. Here they
+  do, one tap away below the page: read a cleaned-up article, highlight
+  passages, and the highlights go into the clip.
 - **Knows when a clip arrived.** Obsidian doesn't always confirm a save, so the
   app can also watch the vault folder (read-only, with your permission) and
   marks a clip as saved once its note appears. It warns before you clip into
@@ -50,8 +56,25 @@ as they do on the desktop.
   write that file by itself: after changing templates there, export again
   with **Export all settings** and overwrite the file. Changes made in the
   app's clipper aren't written back to the file.
-- **A small browser around it.** Address bar, pull to refresh, reader and
-  highlighter buttons, open in your default browser, light and dark themes.
+- **A small browser around it.** Address bar, pull to refresh, open in your
+  default browser, light and dark themes.
+
+## Screenshots
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/images/page.png" width="320" alt="A Wikipedia article in the app"><br><sub>The page</sub></td>
+    <td align="center"><img src="docs/images/reader.png" width="320" alt="The same article in Reader, with a highlighted paragraph"><br><sub>Reader, with a highlight</sub></td>
+  </tr>
+</table>
+
+<table align="center">
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/home.png" alt="Home screen with recent clips"><br><sub>Home</sub></td>
+    <td align="center" width="33%"><img src="docs/images/history.png" alt="History with saved clips and Open note buttons"><br><sub>History</sub></td>
+    <td align="center" width="33%"><img src="docs/images/settings.png" alt="Settings"><br><sub>Settings</sub></td>
+  </tr>
+</table>
 
 ## How it works
 
