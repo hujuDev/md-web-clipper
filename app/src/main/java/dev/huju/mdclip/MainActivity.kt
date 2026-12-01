@@ -29,6 +29,7 @@ import dev.huju.mdclip.browser.HomePage
 import dev.huju.mdclip.browser.HomeScreen
 import dev.huju.mdclip.browser.PageLoadRequest
 import dev.huju.mdclip.browser.PageMenu
+import dev.huju.mdclip.browser.PageSessionController
 import dev.huju.mdclip.browser.PageState
 import dev.huju.mdclip.browser.ShareUrlExtractor
 import dev.huju.mdclip.browser.TypedUrl
@@ -48,24 +49,21 @@ import dev.huju.mdclip.settings.SettingsFileSync
 import dev.huju.mdclip.settings.SettingsPanel
 import dev.huju.mdclip.settings.StorageAccessController
 import dev.huju.mdclip.util.LOG_TAG
-import java.util.Collections
-import java.util.WeakHashMap
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 import org.mozilla.geckoview.WebExtension
-import org.mozilla.geckoview.WebRequestError
 import org.mozilla.geckoview.WebResponse
 
 /**
  * The browser: one page session showing the shared or typed page, the bundled
  * Web Clipper's popup layered on top as the clip view, and native history and
  * settings panels. Helpers own the separable jobs (see [BrowserChrome],
- * [ClipViewController], [PageState], [ClipperBridge], [SaveHandoffController],
- * [StorageAccessController], [FileTransferController]); this class keeps the
- * page session and wires the helpers to Gecko and the activity lifecycle.
+ * [PageSessionController], [ClipViewController], [PageState], [ClipperBridge],
+ * [SaveHandoffController], [StorageAccessController], [FileTransferController]);
+ * this class reacts to page events and wires the helpers to Gecko and the
+ * activity lifecycle.
  */
 class MainActivity :
     ComponentActivity(),
@@ -74,7 +72,7 @@ class MainActivity :
     WebExtension.SessionTabDelegate {
 
     private lateinit var runtime: GeckoRuntime
-    private var pageSession: GeckoSession? = null
+    private lateinit var pageSessions: PageSessionController
     private lateinit var clipView: ClipViewController
 
     private lateinit var chrome: BrowserChrome
@@ -158,31 +156,12 @@ class MainActivity :
     /** Generation of the latest load the user typed or pasted, else -1. */
     private var typedLoadGeneration = -1L
 
-    /** Generation whose load failed because the host doesn't exist, else -1. */
-    private var unknownHostGeneration = -1L
-
-    /**
-     * Generation whose latest page start was an app link (webclipper: or
-     * obsidian:) that onLoadRequest denied. Gecko still reports a start and a
-     * failed stop for it; neither is a page load.
-     */
-    private var interceptedLoadGeneration = -1L
-    private val sessionClipContexts: MutableMap<GeckoSession, ClipContext> =
-        Collections.synchronizedMap(WeakHashMap())
-    private var canGoBack = false
-
     /** True from page start until page stop; the progress bar shows only then. */
     private var pageLoading = false
     private var activityStarted = false
     private val uiHandler = Handler(Looper.getMainLooper())
     private var refreshGeneration = -1L
     private var destroying = false
-
-    /**
-     * The document the page session is loading or showed last. A new session
-     * first loads about:blank, whose "page stop" comes before the real page.
-     */
-    private var loadingDocumentUrl: String? = null
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppSettings.themedContext(newBase))
@@ -238,6 +217,7 @@ class MainActivity :
         }
 
         buildUi()
+        pageSessions = PageSessionController(runtime, chrome, navigation, webPrompts, PageSessionListener())
         clipView = ClipViewController(chrome, page, uiHandler, ClipViewHost())
 
         installBundledExtension()
@@ -303,7 +283,7 @@ class MainActivity :
     override fun onStop() {
         activityStarted = false
         navigation.onHostStopped()
-        setPageSessionActive(false)
+        pageSessions.setActive(false)
         clipView.setSessionActive(false)
         super.onStop()
     }
@@ -335,7 +315,9 @@ class MainActivity :
         if (::chrome.isInitialized) {
             chrome.pageView.releaseSession()
         }
-        pageSession?.takeIf { it.isOpen }?.close()
+        if (::pageSessions.isInitialized) {
+            pageSessions.close()
+        }
         super.onDestroy()
     }
 
@@ -382,7 +364,7 @@ class MainActivity :
         val visibility = if (onWebPage && !editing) View.VISIBLE else View.GONE
         chrome.pageToolsRow.visibility = visibility
         chrome.pageMenuButton.visibility = visibility
-        val toolsReady = clipperBridge.isConnected && pageSession?.isOpen == true
+        val toolsReady = clipperBridge.isConnected && pageSessions.isOpen
         chrome.styleToolChip(
             chrome.readerChip,
             readerActive,
@@ -412,7 +394,7 @@ class MainActivity :
             autoReaderGeneration == generation ||
             !::navigation.isInitialized ||
             !AppLinks.isWebUrl(navigation.currentUrl()) ||
-            !AppLinks.isWebUrl(loadingDocumentUrl)
+            !AppLinks.isWebUrl(pageSessions.documentUrl)
         ) {
             return
         }
@@ -432,7 +414,7 @@ class MainActivity :
     /** Stores the site's icon for history, once per host every couple of weeks. */
     private fun maybeFetchFavicon() {
         val url = navigation.currentUrl()
-        if (!AppLinks.isWebUrl(url) || !AppLinks.isWebUrl(loadingDocumentUrl)) {
+        if (!AppLinks.isWebUrl(url) || !AppLinks.isWebUrl(pageSessions.documentUrl)) {
             return
         }
         val host = HistoryCardModel.host(url)
@@ -472,7 +454,7 @@ class MainActivity :
         // tabs.create made the extension page Gecko's active tab. Hand that
         // back to the page, or the clipper has no tab to clip and the page
         // stays inactive (frozen).
-        setPageSessionActive(true)
+        pageSessions.setActive(true)
         if (reopenSettings) {
             selectWebsiteSurface()
             showSettings()
@@ -483,61 +465,61 @@ class MainActivity :
 
     // --- Gecko sessions --------------------------------------------------
 
-    private fun createSession(
-        isPrimaryPage: Boolean,
-        generation: Long,
-        clipContext: ClipContext?,
-        open: Boolean = true,
-    ): GeckoSession {
-        val session = GeckoSession()
-        if (clipContext != null) {
-            sessionClipContexts[session] = clipContext
-        }
-        session.promptDelegate = webPrompts
-        session.contentDelegate = PageContentDelegate(isPrimaryPage, generation)
-        session.navigationDelegate = PageNavigationDelegate(generation)
-        session.progressDelegate = PageProgressDelegate(generation)
-        if (open) {
-            session.open(runtime)
-        }
-        return session
-    }
+    /** What the app does about the page's Gecko events; [PageSessionController] filters them. */
+    private inner class PageSessionListener : PageSessionController.Listener {
+        override fun registerSessionDelegates(session: GeckoSession) =
+            this@MainActivity.registerSessionDelegates(session)
 
-    private inner class PageContentDelegate(private val isPrimaryPage: Boolean, private val generation: Long) :
-        GeckoSession.ContentDelegate {
-        override fun onExternalResponse(session: GeckoSession, response: WebResponse) {
+        override fun recoverPageSession() = this@MainActivity.recoverPageSession()
+
+        override fun onExternalResponse(response: WebResponse) {
             fileTransfers.saveDownload(response)
         }
 
-        override fun onCloseRequest(session: GeckoSession) {
-            if (!isPrimaryPage) {
-                runOnUiThread { clipView.dismiss(session) }
+        override fun onLoadRequest(session: GeckoSession, uri: String): Boolean {
+            if (uri == SHOW_PAGE_URI) {
+                // The clipper's reader and highlighter buttons ask to show
+                // the page (see extension/android-source-loader.cjs).
+                if (clipView.isPopupSession(session)) {
+                    runOnUiThread { selectWebsiteSurface() }
+                }
+                return true
             }
-        }
-
-        override fun onCrash(session: GeckoSession) {
-            handleSessionUnavailable(session, isPrimaryPage, generation, "crashed")
-        }
-
-        override fun onKill(session: GeckoSession) {
-            handleSessionUnavailable(session, isPrimaryPage, generation, "was released")
-        }
-
-        override fun onFirstContentfulPaint(session: GeckoSession) {
-            if (isCurrentPageCallback(session, generation)) {
-                navigation.onFirstContentfulPaint(generation)
-                finishPageRefresh(generation)
-                hideBrowserState()
-                setStatus(getString(R.string.status_ready))
-                updateClipButton()
-                maybeAutoOpenClipper()
+            if (uri.startsWith(HomePage.SCHEME)) {
+                runOnUiThread { handleHomeAction(uri) }
+                return true
             }
+            if (AppLinks.isObsidianUri(uri)) {
+                saveHandoff.handleSaveLink(uri, handoffContextForSession(session))
+                return true
+            }
+            return false
         }
 
-        override fun onTitleChange(session: GeckoSession, title: String?) {
-            if (!isCurrentPageCallback(session, generation)) {
-                return
-            }
+        override fun onNewSession(session: GeckoSession): GeckoSession =
+            clipView.createPendingSession(contextForSession(session))
+
+        override fun onAuxiliaryCloseRequest(session: GeckoSession) {
+            runOnUiThread { clipView.dismiss(session) }
+        }
+
+        override fun onSessionUnavailable(
+            session: GeckoSession,
+            isPrimaryPage: Boolean,
+            generation: Long,
+            reason: String,
+        ) = handleSessionUnavailable(session, isPrimaryPage, generation, reason)
+
+        override fun onFirstContentfulPaint(generation: Long) {
+            navigation.onFirstContentfulPaint(generation)
+            finishPageRefresh(generation)
+            hideBrowserState()
+            setStatus(getString(R.string.status_ready))
+            updateClipButton()
+            maybeAutoOpenClipper()
+        }
+
+        override fun onTitleChange(session: GeckoSession, generation: Long, title: String?) {
             val context = contextForSession(session)
             if (!page.isCurrentDocumentContext(context)) {
                 return
@@ -546,100 +528,30 @@ class MainActivity :
             page.updateHistoryPage(context, navigation.currentUrl(), page.currentPageTitle)
         }
 
-        override fun onPaintStatusReset(session: GeckoSession) {
-            Log.d(LOG_TAG, "Paint status reset, current=" + isCurrentPageCallback(session, generation))
-            if (isCurrentPageCallback(session, generation)) {
-                navigation.onPaintStatusReset(generation)
-                chrome.pageView.coverUntilFirstPaint(getColor(R.color.clipper_background))
-                updateClipButton()
-                if (activityStarted) {
-                    showBrowserState(R.string.state_restoring_title, R.string.state_restoring_message, true, false)
-                    navigation.maybeScheduleRepaintRecovery { recoverPageSession() }
+        override fun onPaintStatusReset(generation: Long) {
+            navigation.onPaintStatusReset(generation)
+            chrome.pageView.coverUntilFirstPaint(getColor(R.color.clipper_background))
+            updateClipButton()
+            if (activityStarted) {
+                showBrowserState(R.string.state_restoring_title, R.string.state_restoring_message, true, false)
+                navigation.maybeScheduleRepaintRecovery { recoverPageSession() }
+            }
+        }
+
+        override fun onLocationChange(session: GeckoSession, generation: Long, url: String) {
+            if (navigation.currentUrl() != url) {
+                clipView.pendingContext = null
+                if (clipView.hasSession || clipView.surface == Surface.CLIP) {
+                    clipView.discard()
                 }
-            } else if (chrome.popupView.session === session) {
-                chrome.popupView.coverUntilFirstPaint(getColor(R.color.clipper_surface))
             }
-        }
-    }
-
-    private inner class PageNavigationDelegate(private val generation: Long) : GeckoSession.NavigationDelegate {
-        override fun onLoadRequest(
-            session: GeckoSession,
-            request: GeckoSession.NavigationDelegate.LoadRequest,
-        ): GeckoResult<AllowOrDeny> {
-            val uri = request.uri
-            if (uri == SHOW_PAGE_URI) {
-                // The clipper's reader and highlighter buttons ask to show
-                // the page (see extension/android-source-loader.cjs).
-                if (clipView.isPopupSession(session)) {
-                    runOnUiThread { selectWebsiteSurface() }
-                }
-                return GeckoResult.deny()
-            }
-            if (uri.startsWith(HomePage.SCHEME)) {
-                runOnUiThread { handleHomeAction(uri) }
-                return GeckoResult.deny()
-            }
-            if (AppLinks.isObsidianUri(uri)) {
-                saveHandoff.handleSaveLink(uri, handoffContextForSession(session))
-                return GeckoResult.deny()
-            }
-            return GeckoResult.allow()
+            setAddressText(url)
+            navigation.updateCurrentUrl(generation, url)
+            pageSessions.setClipContext(session, page.contextFor(generation, url))
+            page.updateHistoryPage(contextForSession(session), url, page.currentPageTitle)
         }
 
-        override fun onLocationChange(
-            session: GeckoSession,
-            url: String?,
-            perms: List<ContentPermission>,
-            hasUserGesture: Boolean,
-        ) {
-            if (isCurrentPageCallback(session, generation) && url != null && AppLinks.isWebUrl(url)) {
-                if (navigation.currentUrl() != url) {
-                    clipView.pendingContext = null
-                    if (clipView.hasSession || clipView.surface == Surface.CLIP) {
-                        clipView.discard()
-                    }
-                }
-                setAddressText(url)
-                navigation.updateCurrentUrl(generation, url)
-                sessionClipContexts[session] = page.contextFor(generation, url)
-                page.updateHistoryPage(contextForSession(session), url, page.currentPageTitle)
-            }
-        }
-
-        override fun onLoadError(session: GeckoSession, uri: String?, error: WebRequestError): GeckoResult<String>? {
-            if (error.code == WebRequestError.ERROR_UNKNOWN_HOST && isCurrentPageCallback(session, generation)) {
-                unknownHostGeneration = generation
-            }
-            return null
-        }
-
-        override fun onCanGoBack(session: GeckoSession, value: Boolean) {
-            if (isCurrentPageCallback(session, generation)) {
-                canGoBack = value
-            }
-        }
-
-        override fun onNewSession(session: GeckoSession, uri: String): GeckoResult<GeckoSession> =
-            GeckoResult.fromValue(clipView.createPendingSession(contextForSession(session)))
-    }
-
-    private inner class PageProgressDelegate(private val generation: Long) : GeckoSession.ProgressDelegate {
-        override fun onPageStart(session: GeckoSession, url: String) {
-            val current = isCurrentPageCallback(session, generation)
-            Log.d(
-                LOG_TAG,
-                "Page start gen=$generation current=$current " + if (url.startsWith("data:")) "data:…" else url,
-            )
-            if (!current) {
-                return
-            }
-            if (AppLinks.isAppLink(url)) {
-                interceptedLoadGeneration = generation
-                return
-            }
-            interceptedLoadGeneration = -1
-            loadingDocumentUrl = url
+        override fun onPageStart(session: GeckoSession, generation: Long, url: String) {
             page.startDocument()
             if (clipView.hasSession || clipView.pendingContext != null || clipView.surface == Surface.CLIP) {
                 clipView.discard()
@@ -648,8 +560,10 @@ class MainActivity :
             if (AppLinks.isWebUrl(url)) {
                 navigation.updateCurrentUrl(generation, url)
             }
-            sessionClipContexts[session] =
-                page.contextFor(generation, if (AppLinks.isWebUrl(url)) url else navigation.currentUrl())
+            pageSessions.setClipContext(
+                session,
+                page.contextFor(generation, if (AppLinks.isWebUrl(url)) url else navigation.currentUrl()),
+            )
             pageAction = null
             setPageProgress(5, true)
             showBrowserState(R.string.state_loading_title, R.string.state_loading_message, true, false)
@@ -657,23 +571,9 @@ class MainActivity :
             updateClipButton()
         }
 
-        override fun onProgressChange(session: GeckoSession, progress: Int) {
-            if (isCurrentPageCallback(session, generation)) {
-                setPageProgress(progress, progress < 100)
-            }
-        }
+        override fun onProgressChange(progress: Int) = setPageProgress(progress, progress < 100)
 
-        override fun onPageStop(session: GeckoSession, success: Boolean) {
-            val current = isCurrentPageCallback(session, generation)
-            Log.d(LOG_TAG, "Page stop gen=$generation current=$current success=$success")
-            if (!current) {
-                return
-            }
-            if (interceptedLoadGeneration == generation) {
-                // The page under the denied app link is still showing.
-                interceptedLoadGeneration = -1
-                return
-            }
+        override fun onPageStop(generation: Long, success: Boolean) {
             setPageProgress(if (success) 100 else 0, false)
             navigation.onPageLoaded(generation, success)
             finishPageRefresh(generation)
@@ -688,7 +588,7 @@ class MainActivity :
                     navigation.onPageActionReady(generation)
                 }
                 setStatus(getString(R.string.status_ready))
-            } else if (unknownHostGeneration == generation && isNetworkConnected()) {
+            } else if (pageSessions.isUnknownHost(generation) && isNetworkConnected()) {
                 handleUnknownHost(generation)
                 return
             } else {
@@ -699,9 +599,6 @@ class MainActivity :
             maybeAutoOpenClipper()
         }
     }
-
-    private fun isCurrentPageCallback(source: GeckoSession, generation: Long): Boolean =
-        source === pageSession && navigation.isCurrent(generation)
 
     private fun handleSessionUnavailable(
         source: GeckoSession,
@@ -718,14 +615,14 @@ class MainActivity :
                 setStatus("Clipper panel $reason · tap Clip to reopen")
                 return@runOnUiThread
             }
-            if (!isCurrentPageCallback(source, generation)) {
+            if (!pageSessions.isCurrentCallback(source, generation)) {
                 return@runOnUiThread
             }
             Log.w(LOG_TAG, "Page GeckoSession $reason; generation=$generation; url=${navigation.currentUrl()}")
             navigation.onSessionUnavailable(generation)
             finishPageRefresh(generation)
             pageAction = null
-            canGoBack = false
+            pageSessions.canGoBack = false
             showBrowserState(R.string.state_restoring_title, R.string.state_restoring_message, true, false)
             setStatus(getString(R.string.status_restoring))
             updateClipButton()
@@ -735,46 +632,11 @@ class MainActivity :
         }
     }
 
-    private fun replacePageSession(generation: Long, clipContext: ClipContext): GeckoSession {
-        val pageView = chrome.pageView
-        if (pageView.session != null) {
-            pageView.releaseSession()
-        }
-        pageSession?.let { previous ->
-            setTabActive(previous, false)
-            if (previous.isOpen) {
-                previous.setActive(false)
-                previous.close()
-            }
-        }
-        val session = createSession(true, generation, clipContext)
-        pageSession = session
-        pageView.setSession(session)
-        pageView.coverUntilFirstPaint(getColor(R.color.clipper_background))
-        setPageSessionActive(true)
-        if (clipperExtension != null) {
-            registerSessionDelegates(session)
-        }
-        return session
-    }
-
     private fun ensurePageSessionReady() {
-        if (destroying || !::navigation.isInitialized) {
+        if (destroying || !::pageSessions.isInitialized) {
             return
         }
-        val session = pageSession
-        if (session == null || !session.isOpen || navigation.needsRecovery()) {
-            recoverPageSession()
-            return
-        }
-        val pageView = chrome.pageView
-        if (pageView.session !== session) {
-            if (pageView.session != null) {
-                pageView.releaseSession()
-            }
-            pageView.setSession(session)
-        }
-        setPageSessionActive(true)
+        pageSessions.ensureReady()
     }
 
     private fun restorePendingRepaint() {
@@ -797,28 +659,14 @@ class MainActivity :
         val generation = navigation.beginRecovery()
         Log.i(LOG_TAG, "Recovering generation=$generation; url=$url")
         pageAction = null
-        canGoBack = false
-        val session = replacePageSession(
+        pageSessions.canGoBack = false
+        val session = pageSessions.replace(
             generation,
             page.contextFor(generation, url),
         )
         showBrowserState(R.string.state_restoring_title, R.string.state_restoring_message, true, false)
         setStatus(getString(R.string.status_restoring))
         session.loadUri(url)
-    }
-
-    private fun setPageSessionActive(active: Boolean) {
-        val session = pageSession?.takeIf { it.isOpen } ?: return
-        session.setActive(active)
-        setTabActive(session, active)
-    }
-
-    private fun setTabActive(session: GeckoSession, active: Boolean) {
-        try {
-            runtime.webExtensionController.setTabActive(session, active)
-        } catch (error: IllegalStateException) {
-            Log.d(LOG_TAG, "Ignoring tab-active update for a closed session", error)
-        }
     }
 
     private fun installBundledExtension() {
@@ -834,7 +682,7 @@ class MainActivity :
                     extension.setActionDelegate(this)
                     extension.setTabDelegate(this)
                     extension.setMessageDelegate(clipperBridge.messageDelegate, ClipperBridge.NATIVE_APP)
-                    pageSession?.takeIf { it.isOpen }?.let { registerSessionDelegates(it) }
+                    pageSessions.session?.takeIf { it.isOpen }?.let { registerSessionDelegates(it) }
                     setStatus(getString(R.string.status_clipper_ready))
                     maybeAutoOpenClipper()
                 },
@@ -1024,12 +872,12 @@ class MainActivity :
             request.autoClipRequested && AppSettings.autoOpenClipper(this),
         )
         pageAction = null
-        canGoBack = false
+        pageSessions.canGoBack = false
         readerActive = false
         setPageProgress(0, true)
         showBrowserState(R.string.state_loading_title, R.string.state_loading_message, true, false)
         setStatus(getString(R.string.status_loading))
-        val session = replacePageSession(
+        val session = pageSessions.replace(
             generation,
             page.contextFor(generation, url),
         )
@@ -1083,7 +931,7 @@ class MainActivity :
         if (clipView.isAuxiliary) {
             // The Clip button means the clipper, not a settings page left open.
             clipView.discard()
-            setPageSessionActive(true)
+            pageSessions.setActive(true)
         }
         if (clipView.isReady()) {
             clipView.surface = Surface.CLIP
@@ -1091,7 +939,7 @@ class MainActivity :
             updateClipButton()
             return
         }
-        if (pageSession?.isOpen != true) {
+        if (!pageSessions.isOpen) {
             clipView.surface = Surface.WEBSITE
             setStatus(getString(R.string.status_restoring))
             updateClipButton()
@@ -1186,7 +1034,7 @@ class MainActivity :
             if (::navigation.isInitialized) {
                 navigation.onPageActionReady(navigation.currentGeneration())
             }
-        } else if (session === pageSession && session.isOpen) {
+        } else if (session === pageSessions.session && session.isOpen) {
             pageAction = action
             navigation.onPageActionReady(navigation.currentGeneration())
         }
@@ -1351,8 +1199,8 @@ class MainActivity :
     // --- Clip contexts ------------------------------------------------------
 
     private fun contextForSession(session: GeckoSession?): ClipContext? {
-        session?.let { sessionClipContexts[it] }?.let { return it }
-        if (session === pageSession) {
+        session?.let { pageSessions.clipContextOf(it) }?.let { return it }
+        if (session === pageSessions.session) {
             return page.currentClipContext()
         }
         return clipView.activeContext
@@ -1363,7 +1211,7 @@ class MainActivity :
         // for that navigation is the popup request that is still visible. A
         // page reload clears the popup's context, so a delayed old request
         // cannot be rebound to the page session's new document revision.
-        if (session == null || session === pageSession) {
+        if (session == null || session === pageSessions.session) {
             return clipView.activeContext
         }
         return contextForSession(session)
@@ -1372,13 +1220,13 @@ class MainActivity :
     // --- Back, load state, status -------------------------------------------
 
     private fun navigateBack() {
-        val session = pageSession
+        val session = pageSessions.session
         when {
             settingsPanel.isVisible -> if (!settingsPanel.navigateBack()) hideSettings()
             historyPanel.isVisible -> hideHistory()
             clipView.surface == Surface.CLIP && clipView.isAuxiliary -> closeAuxiliaryPopup()
             clipView.surface == Surface.CLIP -> selectWebsiteSurface()
-            session != null && session.isOpen && canGoBack -> session.goBack()
+            session != null && session.isOpen && pageSessions.canGoBack -> session.goBack()
             else -> finish()
         }
     }
@@ -1504,12 +1352,12 @@ class MainActivity :
 
     private inner class ClipViewHost : ClipViewController.Host {
         override fun createSession(clipContext: ClipContext?, open: Boolean): GeckoSession =
-            createSession(false, -1, clipContext, open)
+            pageSessions.createSession(false, -1, clipContext, open)
 
         override fun registerSessionDelegates(session: GeckoSession) =
             this@MainActivity.registerSessionDelegates(session)
 
-        override fun clipContextOf(session: GeckoSession): ClipContext? = sessionClipContexts[session]
+        override fun clipContextOf(session: GeckoSession): ClipContext? = pageSessions.clipContextOf(session)
 
         override fun isDestroying(): Boolean = destroying
 
