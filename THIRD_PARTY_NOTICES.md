@@ -38,3 +38,6 @@ Apache License 2.0, © The Android Open Source Project.
 - Toolbar icons: Material Icons (Apache License 2.0).
 - App icon: the [Markdown mark](https://github.com/dcurtis/markdown-mark)
   (CC0) with a browser window and a paper clip.
+- README diagram (`docs/images/how-it-works.svg`): the YouTube, Reddit and
+  Obsidian logos from [Simple Icons](https://simpleicons.org/) (CC0), shown to
+  name the apps involved; the trademarks belong to their owners.

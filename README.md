@@ -8,6 +8,7 @@ properties, highlighter and reading view as the browser extension.
 ![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84)
 ![Kotlin](https://img.shields.io/badge/Kotlin-100%25-7F52FF)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Built with AI: Claude Code](https://img.shields.io/badge/built%20with%20AI-Claude%20Code-D97757)](#built-with-ai)
 
 <p align="center">
   <img src="docs/images/home.png" width="19%" alt="Home screen with recent clips">
@@ -29,9 +30,12 @@ as they do on the desktop.
 ## Features
 
 - **Share to clip.** Share a link from any app, or paste one. The page loads
-  and the clip view opens on its own.
+  in [GeckoView](https://mozilla.github.io/geckoview/) and the clip view opens
+  on its own.
 - **The full clipper.** Templates, properties, the highlighter and the reading
-  view, from the upstream extension.
+  view, straight from the official
+  [Obsidian Web Clipper](https://github.com/obsidianmd/obsidian-clipper)
+  extension.
 - **Knows when a clip arrived.** Obsidian doesn't always confirm a save, so the
   app can also watch the vault folder (read-only, with your permission) and
   marks a clip as saved once its note appears. It warns before you clip into
@@ -40,24 +44,20 @@ as they do on the desktop.
   **Open note** straight into Obsidian, and site icons fetched from the sites
   themselves. History holds URLs and titles, never clipped content, and is
   excluded from backups.
-- **Settings sync.** Optionally follow an "Export all settings" file, for
-  example in your vault, so the phone uses the same templates as your desktop.
+- **Settings sync (one-way).** Point the app at a settings file, for example
+  in your vault, and it applies the file whenever it changes, so the phone
+  uses the same templates as your desktop. The desktop extension doesn't
+  write that file by itself: after changing templates there, export again
+  with **Export all settings** and overwrite the file. Changes made in the
+  app's clipper aren't written back to the file.
 - **A small browser around it.** Address bar, pull to refresh, reader and
   highlighter buttons, open in your default browser, light and dark themes.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    Share([Shared link]) --> App
-    subgraph App[Markdown Web Clipper]
-        direction TB
-        Page[Page in GeckoView] --> Ext[Obsidian Web Clipper<br/>WebExtension]
-        Ext -- "obsidian://new…" --> Handoff[Save handoff]
-    end
-    Handoff -- "VIEW intent + x-success" --> Obsidian[(Obsidian)]
-    Obsidian -. "callback, or note appears in the vault" .-> App
-```
+<p align="center">
+  <img src="docs/images/how-it-works.svg" width="100%" alt="Share a link from YouTube, Reddit, a browser or any other app to Web Clipper. The page loads in GeckoView, the Obsidian Web Clipper extension turns it into a note, and Add to Obsidian hands it to the Obsidian app. The app marks the clip as saved when Obsidian confirms it or the note appears in the vault.">
+</p>
 
 The extension is built from a pinned
 [upstream submodule](https://github.com/obsidianmd/obsidian-clipper) at build
@@ -65,32 +65,8 @@ time. A webpack loader appends a small Android bridge
 ([`extension/android-bridge.ts`](extension/android-bridge.ts)) that talks to the
 app over a native messaging port, plus a few patches for phone screens. See
 [docs/architecture.md](docs/architecture.md) for the components and the full
-clip flow.
-
-## Engineering highlights
-
-- **Race-free asynchronous callbacks.** Gecko and extension callbacks can
-  arrive after the user has moved on. Every callback carries the navigation
-  generation and document revision it belongs to (`ClipContext`), and a
-  small state machine (`ClipNavigationCoordinator`) decides when the clip view
-  may open. Stale work is dropped instead of leaking one page's title into the
-  next clip.
-- **Self-healing rendering.** GeckoView can close a session or lose its painted
-  surface (process kills, returning from Obsidian). The app detects both and
-  rebuilds the page session instead of showing a black screen
-  ([engineering notes](docs/engineering-notes.md)).
-- **Gesture ownership.** Pull-to-refresh uses Gecko's asynchronous input
-  results, so scrolling inside page elements is never hijacked
-  (`GeckoPullRefreshGate`).
-- **Tested core.** Decisions live in plain Kotlin classes with injected clocks,
-  storage and schedulers: URL parsing, Obsidian URIs, history lifecycle and its
-  versioned persistence, navigation readiness, gesture ownership and vault
-  presence. 140 JVM unit tests cover them, and an adb smoke suite covers launch
-  and share on a real device.
-- **Careful with your data.** History is bounded, content-free and excluded
-  from backups. Vault access is read-only through the Storage Access
-  Framework, and site icons come from the sites themselves, not a third-party
-  icon service.
+clip flow, and [docs/engineering-notes.md](docs/engineering-notes.md) for the
+tricky parts.
 
 ## Install
 
@@ -167,6 +143,15 @@ second share delivered to the running app, keeping logs under `diagnostics/`.
 The launcher label is **Web Clipper**, the application ID `dev.huju.mdclip`
 and the bundled extension's ID `md-clip@huju.dev` (both since 0.6.0). Changing
 either breaks in-place upgrades.
+
+## Built with AI
+
+This app was developed with [Claude Code](https://claude.com/claude-code),
+Anthropic's AI coding agent. huju designed the features, directed the work,
+reviewed the changes and tested every version on real phones; most of the
+code, tests and documentation were written by Claude under that direction.
+Commits Claude co-wrote carry a `Co-Authored-By: Claude` trailer, so the
+history shows which changes they are.
 
 ## Credits and license
 

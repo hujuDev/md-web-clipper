@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="400" viewBox="0 0 980 400" role="img" aria-labelledby="t d">
+<title id="t">How Markdown Web Clipper works</title>
+<desc id="d">Share a link from YouTube, Reddit, a browser or any other app to Web Clipper. The page loads in GeckoView and the official Obsidian Web Clipper extension turns it into a note. Add to Obsidian hands it to the Obsidian app, and the app marks the clip as saved when Obsidian confirms it or the note appears in the vault.</desc>
+<style>
+  svg { --card:#ffffff; --panel:#f6f4fb; --stroke:#d9d4e7; --text:#1f1d26; --muted:#6b6878; --accent:#7c3aed; --arrow:#8b87a0; --pill:#7c3aed; --pilltext:#ffffff; }
+  @media (prefers-color-scheme: dark) {
+    svg { --card:#24222c; --panel:#1b1a22; --stroke:#3a3746; --text:#ecebf2; --muted:#a4a1b3; --accent:#a78bfa; --arrow:#77738a; --pill:#8b5cf6; --pilltext:#ffffff; }
+  }
+  text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .card { fill: var(--card); stroke: var(--stroke); stroke-width: 1.5; }
+  .panel { fill: var(--panel); stroke: var(--stroke); stroke-width: 1.5; }
+  .label { fill: var(--text); font-size: 15px; font-weight: 600; }
+  .small { fill: var(--muted); font-size: 13px; }
+  .title { fill: var(--text); font-size: 18px; font-weight: 700; }
+  .caption { fill: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .08em; }
+  .arrow { stroke: var(--arrow); stroke-width: 2; fill: none; }
+  .dashed { stroke: var(--accent); stroke-width: 2; fill: none; stroke-dasharray: 6 6; }
+  .head { fill: var(--arrow); } .headaccent { fill: var(--accent); }
+  .yt { fill: #ff0000; } .rd { fill: #ff4500; } .ob { fill: #7c3aed; }
+  .globe { stroke: #2f7cf6; }
+  .share circle { fill: var(--accent); } .share path { stroke: var(--accent); }
+  .mdbox { stroke: var(--text); } .mdfill { fill: var(--text); }
+  .pill { fill: var(--pill); } .pilltext { fill: var(--pilltext); font-size: 14px; font-weight: 700; }
+  .accent { fill: var(--accent); font-size: 13px; font-weight: 600; }
+</style>
+<defs>
+  <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="head" d="M0 0L10 5L0 10z"/></marker>
+  <marker id="ha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="headaccent" d="M0 0L10 5L0 10z"/></marker>
+</defs>
+<text class="caption" x="100" y="52" text-anchor="middle">ANY APP</text>
+<rect class="card" x="30" y="72" width="140" height="52" rx="12"/>
+<path class="yt" transform="translate(47 85) scale(1.0833333333333333)" d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+<text class="label" x="86" y="103" text-anchor="start">YouTube</text>
+<rect class="card" x="30" y="138" width="140" height="52" rx="12"/>
+<path class="rd" transform="translate(47 151) scale(1.0833333333333333)" d="M12 0C5.373 0 0 5.373 0 12c0 3.314 1.343 6.314 3.515 8.485l-2.286 2.286C.775 23.225 1.097 24 1.738 24H12c6.627 0 12-5.373 12-12S18.627 0 12 0Zm4.388 3.199c1.104 0 1.999.895 1.999 1.999 0 1.105-.895 2-1.999 2-.946 0-1.739-.657-1.947-1.539v.002c-1.147.162-2.032 1.15-2.032 2.341v.007c1.776.067 3.4.567 4.686 1.363.473-.363 1.064-.58 1.707-.58 1.547 0 2.802 1.254 2.802 2.802 0 1.117-.655 2.081-1.601 2.531-.088 3.256-3.637 5.876-7.997 5.876-4.361 0-7.905-2.617-7.998-5.87-.954-.447-1.614-1.415-1.614-2.538 0-1.548 1.255-2.802 2.803-2.802.645 0 1.239.218 1.712.585 1.275-.79 2.881-1.291 4.64-1.365v-.01c0-1.663 1.263-3.034 2.88-3.207.188-.911.993-1.595 1.959-1.595Zm-8.085 8.376c-.784 0-1.459.78-1.506 1.797-.047 1.016.64 1.429 1.426 1.429.786 0 1.371-.369 1.418-1.385.047-1.017-.553-1.841-1.338-1.841Zm7.406 0c-.786 0-1.385.824-1.338 1.841.047 1.017.634 1.385 1.418 1.385.785 0 1.473-.413 1.426-1.429-.046-1.017-.721-1.797-1.506-1.797Zm-3.703 4.013c-.974 0-1.907.048-2.77.135-.147.015-.241.168-.183.305.483 1.154 1.622 1.964 2.953 1.964 1.33 0 2.47-.81 2.953-1.964.057-.137-.037-.29-.184-.305-.863-.087-1.795-.135-2.769-.135Z"/>
+<text class="label" x="86" y="169" text-anchor="start">Reddit</text>
+<rect class="card" x="30" y="204" width="140" height="52" rx="12"/>
+<g transform="translate(47 217) scale(1.08)"><g class="globe" transform="translate(0 0)" fill="none" stroke-width="1.8">
+<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.2" ry="10"/>
+<path d="M2 12h20M3.6 7h16.8M3.6 17h16.8"/></g></g>
+<text class="label" x="86" y="235" text-anchor="start">Browser</text>
+<text class="small" x="100" y="292" text-anchor="middle">…or any app that shares links</text>
+<path class="arrow" d="M172 98 H 186 V 242 H 172 M172 170 H 214" stroke-linejoin="round"/>
+<circle cx="244" cy="170" r="28" class="card"/>
+<g class="share" transform="translate(230 156) scale(1.17)">
+<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+<path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" fill="none" stroke-width="2"/></g>
+<text class="label" x="244" y="222" text-anchor="middle">Share</text>
+<path class="arrow" d="M274 170 H 318" marker-end="url(#h)"/>
+<rect class="panel" x="322" y="40" width="380" height="270" rx="20"/>
+<g transform="translate(344 58) scale(0.17)"><rect class="mdbox" x="5" y="5" width="198" height="118" rx="10" fill="none" stroke-width="10"/>
+<path class="mdfill" d="M30 98V30h20l20 25 20-25h20v68H90V59L70 84 50 59v39zm125 0l-30-33h20V30h20v35h20z"/></g>
+<text class="title" x="388" y="76" text-anchor="start">Web Clipper</text>
+<text class="small" x="388" y="96" text-anchor="start">this app</text>
+<rect class="card" x="344" y="118" width="336" height="56" rx="12"/>
+<text class="label" x="362" y="142" text-anchor="start">Page loads in GeckoView</text>
+<text class="small" x="362" y="161" text-anchor="start">Firefox’s engine for Android apps</text>
+<path class="arrow" d="M512 175 V 191" marker-end="url(#h)"/>
+<rect class="card" x="344" y="192" width="336" height="56" rx="12"/>
+<text class="label" x="362" y="216" text-anchor="start">Obsidian Web Clipper extension</text>
+<text class="small" x="362" y="235" text-anchor="start">templates · properties · highlights</text>
+<rect class="pill" x="432" y="266" width="160" height="34" rx="17"/>
+<text class="pilltext" x="512" y="288" text-anchor="middle">Add to Obsidian</text>
+<path class="arrow" d="M512 249 V 264" marker-end="url(#h)"/>
+<path class="arrow" d="M704 170 H 770" marker-end="url(#h)"/>
+<text class="small" x="737" y="160" text-anchor="middle">obsidian://</text>
+<rect class="card" x="774" y="104" width="176" height="132" rx="20"/>
+<circle cx="862" cy="146" r="26" fill="#7c3aed" fill-opacity=".12"/>
+<path class="ob" transform="translate(846 130) scale(1.3333333333333333)" d="M19.355 18.538a68.967 68.959 0 0 0 1.858-2.954.81.81 0 0 0-.062-.9c-.516-.685-1.504-2.075-2.042-3.362-.553-1.321-.636-3.375-.64-4.377a1.707 1.707 0 0 0-.358-1.05l-3.198-4.064a3.744 3.744 0 0 1-.076.543c-.106.503-.307 1.004-.536 1.5-.134.29-.29.6-.446.914l-.31.626c-.516 1.068-.997 2.227-1.132 3.59-.124 1.26.046 2.73.815 4.481.128.011.257.025.386.044a6.363 6.363 0 0 1 3.326 1.505c.916.79 1.744 1.922 2.415 3.5zM8.199 22.569c.073.012.146.02.22.02.78.024 2.095.092 3.16.29.87.16 2.593.64 4.01 1.055 1.083.316 2.198-.548 2.355-1.664.114-.814.33-1.735.725-2.58l-.01.005c-.67-1.87-1.522-3.078-2.416-3.849a5.295 5.295 0 0 0-2.778-1.257c-1.54-.216-2.952.19-3.84.45.532 2.218.368 4.829-1.425 7.531zM5.533 9.938c-.023.1-.056.197-.098.29L2.82 16.059a1.602 1.602 0 0 0 .313 1.772l4.116 4.24c2.103-3.101 1.796-6.02.836-8.3-.728-1.73-1.832-3.081-2.55-3.831zM9.32 14.01c.615-.183 1.606-.465 2.745-.534-.683-1.725-.848-3.233-.716-4.577.154-1.552.7-2.847 1.235-3.95.113-.235.223-.454.328-.664.149-.297.288-.577.419-.86.217-.47.379-.885.46-1.27.08-.38.08-.72-.014-1.043-.095-.325-.297-.675-.68-1.06a1.6 1.6 0 0 0-1.475.36l-4.95 4.452a1.602 1.602 0 0 0-.513.952l-.427 2.83c.672.59 2.328 2.316 3.335 4.711.09.21.175.43.253.653z"/>
+<text class="label" x="862" y="198" text-anchor="middle">Obsidian</text>
+<text class="small" x="862" y="218" text-anchor="middle">note in your vault</text>
+<path class="dashed" d="M862 238 V 350 H 512 V 312" marker-end="url(#ha)"/>
+<text class="accent" x="687" y="372" text-anchor="middle">Saved ✓  Obsidian confirms, or the note appears in the vault</text>
+</svg>
