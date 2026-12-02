@@ -11,6 +11,7 @@
 //   and { type: "favicon", host: string, iconUrl: string | null }
 //   and { type: "settingsImported", ok: boolean, error?: string }
 //   and { type: "settingsExport", json: string | null }
+//   and { type: "settingsChanged", json: string }  (changed in the app's clipper)
 import { compressToUTF16, decompressFromUTF16 } from 'lz-string';
 let androidPort: any = null;
 let androidRetryDelay = 500;
@@ -146,8 +147,14 @@ async function androidImportSettings(json: string): Promise<void> {
 			settings[key] = chunks;
 		}
 	}
-	await browser.storage.sync.clear();
-	await browser.storage.sync.set(settings);
+	androidImporting = true;
+	try {
+		await browser.storage.sync.clear();
+		await browser.storage.sync.set(settings);
+		await androidRememberSyncedSettings();
+	} finally {
+		androidImporting = false;
+	}
 }
 
 // Same content as the settings page's "Export all settings".
@@ -166,11 +173,73 @@ async function androidExportSettings(): Promise<string> {
 	return JSON.stringify(data, null, 2);
 }
 
+// --- Writing changes back to the settings file ---
+// The app follows a settings file. When the settings change here (templates,
+// vaults, options…), the app gets a fresh export to write to that file.
+// Usage counters and the migration marker change on their own, so they don't
+// count as a change. The fingerprint of the settings the file last matched
+// is kept in local storage, since this event page is unloaded when idle.
+const ANDROID_UNSYNCED_KEYS = new Set(['stats', 'history', 'ratings', 'migrationVersion']);
+const ANDROID_FINGERPRINT_KEY = 'android_settings_fingerprint';
+let androidChangeTimer: ReturnType<typeof setTimeout> | undefined;
+let androidImporting = false;
+
+function androidStableJson(value: any): string {
+	if (Array.isArray(value)) {
+		return '[' + value.map(androidStableJson).join(',') + ']';
+	}
+	if (value && typeof value === 'object') {
+		return '{' + Object.keys(value).sort()
+			.map(key => JSON.stringify(key) + ':' + androidStableJson(value[key])).join(',') + '}';
+	}
+	return JSON.stringify(value) ?? 'null';
+}
+
+async function androidSettingsFingerprint(): Promise<string> {
+	const data: any = await browser.storage.sync.get(null);
+	const settings: any = {};
+	for (const key of Object.keys(data)) {
+		if (!ANDROID_UNSYNCED_KEYS.has(key)) settings[key] = data[key];
+	}
+	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(androidStableJson(settings)));
+	return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** The settings as they are now match the file (just imported or exported). */
+async function androidRememberSyncedSettings(): Promise<void> {
+	await browser.storage.local.set({ [ANDROID_FINGERPRINT_KEY]: await androidSettingsFingerprint() });
+}
+
+async function androidCheckSettingsChange(): Promise<void> {
+	if (!androidPort) return; // Checked again once the app connects.
+	if (androidImporting) return; // The file is being applied; it remembers the result.
+	const fingerprint = await androidSettingsFingerprint();
+	const stored: any = await browser.storage.local.get(ANDROID_FINGERPRINT_KEY);
+	const known = stored?.[ANDROID_FINGERPRINT_KEY];
+	if (known === fingerprint) return;
+	await browser.storage.local.set({ [ANDROID_FINGERPRINT_KEY]: fingerprint });
+	if (known === undefined) return; // First run: nothing to compare with.
+	try {
+		androidPort?.postMessage({ type: 'settingsChanged', json: await androidExportSettings() });
+	} catch {}
+}
+
+browser.storage.onChanged.addListener((changes: any, area: string) => {
+	if (area !== 'sync') return;
+	if (Object.keys(changes).every(key => ANDROID_UNSYNCED_KEYS.has(key))) return;
+	// One save writes several keys (and an import clears first): wait for it to settle.
+	clearTimeout(androidChangeTimer);
+	androidChangeTimer = setTimeout(() => {
+		androidCheckSettingsChange().catch(error => console.error('Android bridge: settings check failed', error));
+	}, 1000);
+});
+
 async function androidHandle(message: any): Promise<void> {
 	if (message?.action === 'exportSettings') {
 		let json: string | null = null;
 		try {
 			json = await androidExportSettings();
+			await androidRememberSyncedSettings();
 		} catch (error) {
 			console.error('Android bridge: settings export failed', error);
 		}
@@ -232,6 +301,8 @@ function androidConnect(): void {
 		androidRetryDelay = 500;
 		androidHandle(message);
 	});
+	// A change made while the app wasn't listening.
+	androidCheckSettingsChange().catch(() => {});
 	androidPort.onDisconnect.addListener(() => {
 		// The app may not be listening yet (or was restarted): try again.
 		androidPort = null;

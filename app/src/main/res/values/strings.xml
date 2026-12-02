@@ -126,6 +126,8 @@
     <string name="settings_file_following">Following %1$s</string>
     <string name="settings_file_fallback_name">the settings file</string>
     <string name="settings_file_applied">Clipper settings updated from %1$s</string>
+    <string name="settings_file_changed_elsewhere">%1$s changed elsewhere, so the settings from it replace the change made here</string>
+    <string name="settings_file_write_failed">Couldn’t save the clipper settings to %1$s</string>
     <string name="settings_file_invalid">%1$s isn’t a Web Clipper settings export</string>
     <string name="settings_file_unreadable">Can’t read %1$s. Pick it again in Settings.</string>
 </resources>

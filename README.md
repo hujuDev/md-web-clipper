@@ -43,12 +43,11 @@ built this app to make it one share away.
   **Open note** straight into Obsidian, and site icons fetched from the sites
   themselves. History holds URLs and titles, never clipped content, and is
   excluded from backups.
-- **Settings sync (one-way).** Point the app at a settings file, for example
-  in your vault, and it applies the file whenever it changes, so the phone
-  uses the same templates as your desktop. The desktop extension doesn't
-  write that file by itself: after changing templates there, export again
-  with **Export all settings** and overwrite the file. Changes made in the
-  app's clipper aren't written back to the file.
+- **Settings sync.** Point the app at a settings file, for example in your
+  vault. The app applies the file whenever it changes, and writes changes
+  made in its clipper back to it. The desktop extension can't follow a file:
+  there, use **Export all settings** to update the file and **Import all
+  settings** to pick up the phone's changes.
 - **A small browser around it.** Address bar, pull to refresh, open in your
   default browser, light and dark themes.
 

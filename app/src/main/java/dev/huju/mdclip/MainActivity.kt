@@ -102,6 +102,7 @@ class MainActivity :
                 when (event) {
                     is ClipperEvent.SettingsExport -> settingsFileSync.onExport(event.json)
                     is ClipperEvent.SettingsImported -> settingsFileSync.onImported(event.ok, event.error)
+                    is ClipperEvent.SettingsChanged -> settingsFileSync.onClipperChanged(event.json)
                     is ClipperEvent.Favicon -> favicons.fetch(event.host, event.iconUrl) { onFaviconSaved() }
                     is ClipperEvent.State -> {
                         readerActive = event.reader
@@ -1330,6 +1331,10 @@ class MainActivity :
             clipView.reload()
             Toast.makeText(this@MainActivity, getString(R.string.settings_file_applied, fileName), Toast.LENGTH_SHORT)
                 .show()
+        }
+
+        override fun onSettingsWritten(fileName: String?) {
+            Log.d(LOG_TAG, "Clipper settings written to the settings file")
         }
 
         override fun onSettingsSyncProblem(message: String) {

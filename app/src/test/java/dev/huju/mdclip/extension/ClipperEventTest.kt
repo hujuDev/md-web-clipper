@@ -45,6 +45,12 @@ class ClipperEventTest {
     }
 
     @Test
+    fun readsSettingsChangesOnlyWithJson() {
+        assertEquals(ClipperEvent.SettingsChanged("{}"), parse("""{"type":"settingsChanged","json":"{}"}"""))
+        assertNull(parse("""{"type":"settingsChanged"}"""))
+    }
+
+    @Test
     fun unknownMessagesAreIgnored() {
         assertNull(parse("""{"type":"somethingNew"}"""))
         assertNull(parse("""{}"""))

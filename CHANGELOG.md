@@ -4,6 +4,14 @@ All notable changes to Markdown Web Clipper. Versions follow
 [semantic versioning](https://semver.org/); dates are when the version was
 built.
 
+## Unreleased
+
+### Added
+
+- Settings sync now works both ways: changes made in the app's clipper
+  (templates, vaults, options) are written back to the settings file. If the
+  file changed elsewhere in the meantime, the file wins.
+
 ## 0.13.0 — 2026-12-01
 
 The first public release. The app behaves as in 0.12.0; the work is under the

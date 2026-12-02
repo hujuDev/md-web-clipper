@@ -25,6 +25,9 @@ internal sealed interface ClipperEvent {
     /** The clipper's answer to [ClipperBridge.exportSettings]; null when the export failed. */
     data class SettingsExport(val json: String?) : ClipperEvent
 
+    /** The settings were changed in the clipper; [json] is a fresh "Export all settings". */
+    data class SettingsChanged(val json: String) : ClipperEvent
+
     companion object {
         /** Reads a port message; null for anything the app doesn't know. */
         @JvmStatic
@@ -37,6 +40,7 @@ internal sealed interface ClipperEvent {
                 "favicon" -> Favicon(message.optStringOrNull("host"), message.optStringOrNull("iconUrl"))
                 "settingsImported" -> SettingsImported(message.optBoolean("ok"), message.optStringOrNull("error"))
                 "settingsExport" -> SettingsExport(message.optStringOrNull("json"))
+                "settingsChanged" -> message.optStringOrNull("json")?.let(::SettingsChanged)
                 else -> null
             }
         }

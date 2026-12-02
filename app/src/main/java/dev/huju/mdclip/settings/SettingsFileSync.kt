@@ -20,7 +20,9 @@ import java.util.function.Predicate
  * Keeps the clipper's settings in step with an "Export all settings" file the
  * user picked (usually in their vault, synced from the desktop). Opt-in: does
  * nothing until a file is chosen. Each check reads the file; when its content
- * differs from the last one applied, it is handed to the clipper.
+ * differs from the last one applied, it is handed to the clipper. Changes
+ * made in the clipper are written back to the file, unless the file changed
+ * elsewhere meanwhile: then the file wins.
  *
  * @param sendToClipper sends the file's JSON to the clipper; false when the
  *                      clipper isn't connected yet (the check is retried later)
@@ -35,6 +37,9 @@ internal class SettingsFileSync(
     interface Listener {
         /** A new version was applied; the clipper's pages should reload. */
         fun onSettingsApplied(fileName: String?)
+
+        /** The clipper's changed settings were written to the file. */
+        fun onSettingsWritten(fileName: String?)
 
         /** Reading or applying failed; [message] is user-facing. */
         fun onSettingsSyncProblem(message: String)
@@ -52,6 +57,9 @@ internal class SettingsFileSync(
     /** A just-created file waiting for the clipper's export. */
     private var pendingCreate: Uri? = null
 
+    /** A write-back in progress; checks wait for it. */
+    private var writing = false
+
     /** Hash of the content sent to the clipper and not yet confirmed. */
     private var pendingHash: String? = null
     private var reading = false
@@ -63,7 +71,7 @@ internal class SettingsFileSync(
     /** Reads the chosen file and applies it if it changed. Main thread. */
     fun check() {
         val uri = AppSettings.settingsFileUri(context)
-        if (uri == null || reading || pendingHash != null) {
+        if (uri == null || reading || writing || pendingHash != null) {
             return
         }
         reading = true
@@ -118,6 +126,69 @@ internal class SettingsFileSync(
             Log.w(LOG_TAG, "Clipper rejected the settings file: $error")
         }
     }
+
+    /**
+     * The settings were changed in the clipper: write [json] to the file. If
+     * the file no longer holds the version last applied, someone else changed
+     * it; it is applied instead and the clipper's change is dropped.
+     * Main thread.
+     */
+    fun onClipperChanged(json: String) {
+        val uri = AppSettings.settingsFileUri(context)
+        if (uri == null || pendingCreate != null) {
+            return
+        }
+        if (reading || writing || pendingHash != null) {
+            // A file is being applied and replaces the clipper's settings anyway.
+            Log.d(LOG_TAG, "Settings changed in the clipper while the file was being applied")
+            return
+        }
+        writing = true
+        val appliedHash = AppSettings.settingsFileHash(context)
+        executor.execute {
+            val outcome = try {
+                val current = sha256(read(uri.toUri()))
+                if (current != appliedHash) {
+                    WriteOutcome.FILE_CHANGED
+                } else {
+                    val out = context.contentResolver.openOutputStream(uri.toUri(), "wt")
+                        ?: throw IOException("No stream")
+                    out.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                    WriteOutcome.WRITTEN
+                }
+            } catch (error: IOException) {
+                Log.w(LOG_TAG, "Could not write the settings file", error)
+                WriteOutcome.FAILED
+            } catch (error: RuntimeException) {
+                Log.w(LOG_TAG, "Could not write the settings file", error)
+                WriteOutcome.FAILED
+            }
+            mainThread.post {
+                writing = false
+                if (uri != AppSettings.settingsFileUri(context)) {
+                    return@post // Turned off or replaced meanwhile.
+                }
+                val name = displayName(uri)
+                when (outcome) {
+                    WriteOutcome.WRITTEN -> {
+                        failedHash = null
+                        AppSettings.setSettingsFileHash(context, sha256(json))
+                        listener.onSettingsWritten(name)
+                    }
+                    WriteOutcome.FILE_CHANGED -> {
+                        listener.onSettingsSyncProblem(
+                            context.getString(R.string.settings_file_changed_elsewhere, name),
+                        )
+                        check()
+                    }
+                    WriteOutcome.FAILED ->
+                        listener.onSettingsSyncProblem(context.getString(R.string.settings_file_write_failed, name))
+                }
+            }
+        }
+    }
+
+    private enum class WriteOutcome { WRITTEN, FILE_CHANGED, FAILED }
 
     /** The clipper disconnected; an unconfirmed send is retried on the next check. */
     fun onClipperDisconnected() {
