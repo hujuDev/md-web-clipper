@@ -16,9 +16,8 @@ extension.
 </p>
 
 Clipping on Android is finicky. It depends on the Web Clipper extension in
-Firefox, so clipping from any other browser or app means a lot of taps, and
-even then Reader and Highlight don't work. I built this app to make it one
-share away.
+Firefox, so clipping from any other browser or app means a lot of taps. I
+built this app to make it one share away.
 
 > Unofficial. Not affiliated with or endorsed by Obsidian.
 
