@@ -4,7 +4,7 @@ All notable changes to Markdown Web Clipper. Versions follow
 [semantic versioning](https://semver.org/); dates are when the version was
 built.
 
-## Unreleased
+## 0.13.1 — 2026-12-02
 
 ### Added
 
