@@ -162,15 +162,6 @@ second share delivered to the running app, keeping logs under `diagnostics/`.
 
 </details>
 
-## Limitations
-
-- The first launch is slower while Gecko and the extension start up.
-- GeckoView makes the APK large (about 200 MB per ABI before compression).
-- Obsidian's `x-success` callback doesn't arrive on every version. Without a
-  granted vault folder, clips then stay **Sent** instead of **Saved**.
-- Notes renamed or moved in Obsidian can't be opened from history any more;
-  with a vault folder granted, history shows them as removed.
-
 ## Built with AI
 
 This app was developed with [Claude Code](https://claude.com/claude-code),
