@@ -29,9 +29,7 @@ Browser, YouTube, Reddit or anything else with a share button: pick
 *Web Clipper* and the clip view opens on its own. You can also paste a link.
 
 <p align="center">
-  <img src="docs/images/share-reddit.png" width="32%" alt="Sharing a Reddit post">
-  <img src="docs/images/share-sheet.png" width="32%" alt="Android share sheet with Markdown Web Clipper">
-  <img src="docs/images/clip-view.png" width="32%" alt="The clip view for the shared Reddit post, ready to add to Obsidian">
+  <img src="docs/images/share-flow.png" width="100%" alt="Sharing a Reddit post, picking Markdown Web Clipper in the share sheet, and the clip view ready to add to Obsidian">
 </p>
 
 ### The full clipper
