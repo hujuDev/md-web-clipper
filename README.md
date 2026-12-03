@@ -164,10 +164,10 @@ second share delivered to the running app, keeping logs under `diagnostics/`.
 
 ## Built with AI
 
-This app was developed with [Claude Code](https://claude.com/claude-code). The
-features were designed, the work was directed, the changes were reviewed and
-every version was tested on real phones by me. Most of the code, tests and
-documentation were written by Claude under that direction.
+This app was developed with [Claude Code](https://claude.com/claude-code). I
+designed the features, directed the work, reviewed the changes and tested
+every version on real phones. Claude wrote most of the code, tests and
+documentation under that direction.
 
 ## Credits and license
 
