@@ -28,13 +28,11 @@ built this app to make it one share away.
 Browser, YouTube, Reddit or anything else with a share button: pick
 *Web Clipper* and the clip view opens on its own. You can also paste a link.
 
-<table align="center">
-  <tr>
-    <td align="center" width="33%"><img src="docs/images/share-reddit.png" alt="Sharing a Reddit post"><br><sub><b>1.</b> Share from any app</sub></td>
-    <td align="center" width="33%"><img src="docs/images/share-sheet.png" alt="Android share sheet with Markdown Web Clipper"><br><sub><b>2.</b> Pick Web Clipper</sub></td>
-    <td align="center" width="33%"><img src="docs/images/clip-view.png" alt="The clip view for the shared Reddit post, ready to add to Obsidian"><br><sub><b>3.</b> Add to Obsidian</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/share-reddit.png" width="32%" alt="Sharing a Reddit post">
+  <img src="docs/images/share-sheet.png" width="32%" alt="Android share sheet with Markdown Web Clipper">
+  <img src="docs/images/clip-view.png" width="32%" alt="The clip view for the shared Reddit post, ready to add to Obsidian">
+</p>
 
 ### The full clipper
 
@@ -49,12 +47,10 @@ The clipper's reading view and highlighter don't work in the extension on
 Firefox for Android. Here they do, one tap away below the page: read a
 cleaned-up article, highlight passages, and the highlights go into the clip.
 
-<table align="center">
-  <tr>
-    <td align="center"><img src="docs/images/page.png" width="320" alt="A Wikipedia article in the app"><br><sub>The page</sub></td>
-    <td align="center"><img src="docs/images/reader.png" width="320" alt="The same article in Reader, with a highlighted paragraph"><br><sub>Reader, with a highlight</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/page.png" width="40%" alt="A Wikipedia article in the app">
+  <img src="docs/images/reader.png" width="40%" alt="The same article in Reader, with a highlighted paragraph">
+</p>
 
 ### History that knows when a clip arrived
 
@@ -66,12 +62,10 @@ note appears. It warns before you clip into a vault name that doesn't exist.
 History holds URLs and titles, never clipped content, and is excluded from
 backups.
 
-<table align="center">
-  <tr>
-    <td align="center"><img src="docs/images/home.png" width="320" alt="Home screen with recent clips"><br><sub>Home, with recent clips</sub></td>
-    <td align="center"><img src="docs/images/history.png" width="320" alt="History with saved clips and Open note buttons"><br><sub>History</sub></td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/home.png" width="40%" alt="Home screen with recent clips">
+  <img src="docs/images/history.png" width="40%" alt="History with saved clips and Open note buttons">
+</p>
 
 ### Settings sync
 
@@ -82,7 +76,7 @@ settings** to update the file and **Import all settings** to pick up the
 phone's changes.
 
 <p align="center">
-  <img src="docs/images/settings.png" width="320" alt="Settings: the clipper's own settings, appearance and the vault folder">
+  <img src="docs/images/settings.png" width="40%" alt="Settings: the clipper's own settings, appearance and the vault folder">
 </p>
 
 ### A small browser around it
