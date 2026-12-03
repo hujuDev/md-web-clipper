@@ -164,11 +164,10 @@ second share delivered to the running app, keeping logs under `diagnostics/`.
 
 ## Built with AI
 
-This app was developed with [Claude Code](https://claude.com/claude-code),
-Anthropic's AI coding agent. The features were designed, the work was
-directed, the changes were reviewed and every version was tested on real
-phones. Most of the code, tests and documentation were written by
-Claude under that direction.
+This app was developed with [Claude Code](https://claude.com/claude-code). The
+features were designed, the work was directed, the changes were reviewed and
+every version was tested on real phones by me. Most of the code, tests and
+documentation were written by Claude under that direction.
 
 ## Credits and license
 
