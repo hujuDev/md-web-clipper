@@ -23,35 +23,10 @@ built this app to make it one share away.
 
 ## Features
 
-- **Share from any app.** Browser, YouTube, Reddit or anything else with a
-  share button: pick *Web Clipper* and the clip view opens on its own. You can
-  also paste a link.
-- **The full clipper.** Templates, properties and the interpreter, straight
-  from the official
-  [Obsidian Web Clipper](https://github.com/obsidianmd/obsidian-clipper)
-  extension, running in [GeckoView](https://mozilla.github.io/geckoview/),
-  Firefox's engine for Android apps. Nothing is reimplemented.
-- **Reader and Highlight that work.** The clipper's reading view and
-  highlighter don't work in the extension on Firefox for Android. Here they
-  do, one tap away below the page: read a cleaned-up article, highlight
-  passages, and the highlights go into the clip.
-- **Knows when a clip arrived.** Obsidian doesn't always confirm a save, so the
-  app can also watch the vault folder (read-only, with your permission) and
-  marks a clip as saved once its note appears. It warns before you clip into
-  a vault name that doesn't exist.
-- **History.** Every clip with its status (shared, sent, saved, removed),
-  **Open note** straight into Obsidian, and site icons fetched from the sites
-  themselves. History holds URLs and titles, never clipped content, and is
-  excluded from backups.
-- **Settings sync.** Point the app at a settings file, for example in your
-  vault. The app applies the file whenever it changes, and writes changes
-  made in its clipper back to it. The desktop extension can't follow a file:
-  there, use **Export all settings** to update the file and **Import all
-  settings** to pick up the phone's changes.
-- **A small browser around it.** Address bar, pull to refresh, open in your
-  default browser, light and dark themes.
+### Share from any app
 
-## Screenshots
+Browser, YouTube, Reddit or anything else with a share button: pick
+*Web Clipper* and the clip view opens on its own. You can also paste a link.
 
 <table align="center">
   <tr>
@@ -61,6 +36,19 @@ built this app to make it one share away.
   </tr>
 </table>
 
+### The full clipper
+
+Templates, properties and the interpreter, straight from the official
+[Obsidian Web Clipper](https://github.com/obsidianmd/obsidian-clipper)
+extension, running in [GeckoView](https://mozilla.github.io/geckoview/),
+Firefox's engine for Android apps. Nothing is reimplemented.
+
+### Reader and Highlight that work
+
+The clipper's reading view and highlighter don't work in the extension on
+Firefox for Android. Here they do, one tap away below the page: read a
+cleaned-up article, highlight passages, and the highlights go into the clip.
+
 <table align="center">
   <tr>
     <td align="center"><img src="docs/images/page.png" width="320" alt="A Wikipedia article in the app"><br><sub>The page</sub></td>
@@ -68,13 +56,39 @@ built this app to make it one share away.
   </tr>
 </table>
 
+### History that knows when a clip arrived
+
+Every clip with its status (shared, sent, saved, removed), **Open note**
+straight into Obsidian, and site icons fetched from the sites themselves.
+Obsidian doesn't always confirm a save, so the app can also watch the vault
+folder (read-only, with your permission) and marks a clip as saved once its
+note appears. It warns before you clip into a vault name that doesn't exist.
+History holds URLs and titles, never clipped content, and is excluded from
+backups.
+
 <table align="center">
   <tr>
-    <td align="center" width="33%"><img src="docs/images/home.png" alt="Home screen with recent clips"><br><sub>Home</sub></td>
-    <td align="center" width="33%"><img src="docs/images/history.png" alt="History with saved clips and Open note buttons"><br><sub>History</sub></td>
-    <td align="center" width="33%"><img src="docs/images/settings.png" alt="Settings"><br><sub>Settings</sub></td>
+    <td align="center"><img src="docs/images/home.png" width="320" alt="Home screen with recent clips"><br><sub>Home, with recent clips</sub></td>
+    <td align="center"><img src="docs/images/history.png" width="320" alt="History with saved clips and Open note buttons"><br><sub>History</sub></td>
   </tr>
 </table>
+
+### Settings sync
+
+Point the app at a settings file, for example in your vault. The app applies
+the file whenever it changes, and writes changes made in its clipper back to
+it. The desktop extension can't follow a file: there, use **Export all
+settings** to update the file and **Import all settings** to pick up the
+phone's changes.
+
+<p align="center">
+  <img src="docs/images/settings.png" width="320" alt="Settings: the clipper's own settings, appearance and the vault folder">
+</p>
+
+### A small browser around it
+
+Address bar, pull to refresh, open in your default browser, light and dark
+themes.
 
 ## How it works
 
