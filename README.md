@@ -118,37 +118,8 @@ cd md-web-clipper
 `./gradlew assembleRelease`: it is shrunk with R8 and signed when
 `MDCLIP_KEYSTORE_FILE`, `MDCLIP_KEYSTORE_PASSWORD`, `MDCLIP_KEY_ALIAS` and
 `MDCLIP_KEY_PASSWORD` are set. Tagged versions are built and signed by
-[GitHub Actions](.github/workflows/release.yml).
-
-### Testing
-
-```bash
-./gradlew testDebugUnitTest      # JVM unit tests
-./gradlew spotlessCheck          # ktlint formatting
-./scripts/smoke-adb.sh --serial <device> --apk md-clip-<version>-arm64-debug.apk
-```
-
-The smoke suite installs the APK and checks a plain launch, a cold share and a
-second share delivered to the running app, keeping logs under `diagnostics/`.
-
-<details>
-<summary>Manual check on a device</summary>
-
-1. Install the APK and make sure Obsidian has a vault open.
-2. Share article A to **Web Clipper**, tap **Add to Obsidian**, then return to
-   the app. The page comes back without a black screen.
-3. Pull down to refresh, then switch back to the clip view.
-4. Edit the address and confirm the keyboard's Go action opens the new URL.
-5. Open **History**: article A goes from **Sent** to **Saved**, and
-   **Open note** opens the exact note.
-6. Paste article B, clip it, and confirm the note has article B's title and
-   content, not article A's.
-7. Clip article B again. History keeps both attempts, and each opens its own
-   duplicate-suffixed note.
-8. Delete a history entry and confirm its note is untouched. Try the System,
-   Light and Dark themes, and check **Settings → About**.
-
-</details>
+[GitHub Actions](.github/workflows/release.yml). Testing and contributing:
+see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Built with AI
 
