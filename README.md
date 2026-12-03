@@ -73,10 +73,6 @@ it. The desktop extension can't follow a file: there, use **Export all
 settings** to update the file and **Import all settings** to pick up the
 phone's changes.
 
-<p align="center">
-  <img src="docs/images/settings.png" width="40%" alt="Settings: the clipper's own settings, appearance and the vault folder">
-</p>
-
 ### A small browser around it
 
 Address bar, pull to refresh, open in your default browser, light and dark
