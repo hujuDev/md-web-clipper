@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="72" height="72">
+  <!-- The app's launcher icon (app/src/main/res/drawable/ic_launcher*.xml) as SVG. Markdown mark: CC0, dcurtis/markdown-mark. -->
+  <defs>
+    <clipPath id="above"><rect x="0" y="0" width="108" height="34"/></clipPath>
+    <clipPath id="below"><rect x="0" y="34" width="108" height="74"/></clipPath>
+  </defs>
+  <rect x="18" y="18" width="72" height="72" rx="16" fill="#6750D8"/>
+  <path fill="#FFFFFF" d="M37,34H71A7,7 0 0,1 78,41V69A7,7 0 0,1 71,76H37A7,7 0 0,1 30,69V41A7,7 0 0,1 37,34Z"/>
+  <path fill="#CFC6FF" d="M30,41A7,7 0 0,1 37,34H71A7,7 0 0,1 78,41V43H30Z"/>
+  <path fill="#6750D8" d="M34.3,38.5A1.7,1.7 0 1,0 37.7,38.5A1.7,1.7 0 1,0 34.3,38.5ZM39.3,38.5A1.7,1.7 0 1,0 42.7,38.5A1.7,1.7 0 1,0 39.3,38.5ZM44.3,38.5A1.7,1.7 0 1,0 47.7,38.5A1.7,1.7 0 1,0 44.3,38.5Z"/>
+  <path fill="#6750D8" d="M39.058,67.753L39.058,54.047L43.096,54.047L47.135,59.086L51.173,54.047L55.212,54.047L55.212,67.753L51.173,67.753L51.173,59.892L47.135,64.931L43.096,59.892L43.096,67.753ZM64.298,67.753L58.240,61.102L62.279,61.102L62.279,54.047L66.317,54.047L66.317,61.102L70.356,61.102Z"/>
+  <g fill="none" stroke="#9C88FF" stroke-width="2.6" stroke-linecap="round">
+    <g clip-path="url(#above)">
+      <g transform="translate(63 34) rotate(-22) translate(-3 0)">
+        <path d="M0,5V-1a3,3 0 0,1 6,0V2"/>
+        <path d="M6,-2V16a3,3 0 0,1 -6,0V6"/>
+      </g>
+    </g>
+    <g clip-path="url(#below)">
+      <g transform="translate(63 34) rotate(-22) translate(-3 0)">
+        <path d="M6,-2V16a3,3 0 0,1 -6,0V6"/>
+      </g>
+    </g>
+  </g>
+</svg>

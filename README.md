@@ -1,4 +1,4 @@
-# Markdown Web Clipper
+# <img src="docs/images/icon.svg" width="48" align="top" alt=""> Markdown Web Clipper
 
 **The unofficial native Obsidian Web Clipper app, on Android.** Share any link
 to *Web Clipper* and clip the page into your Obsidian vault as Markdown, with
