@@ -43,7 +43,7 @@ jobs:
         run: ./scripts/build-debug.sh
 
       - name: Upload APKs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: md-clip-debug-apks
           path: app/build/outputs/apk/debug/*.apk
@@ -51,7 +51,7 @@ jobs:
 
       - name: Upload reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports
           path: |
